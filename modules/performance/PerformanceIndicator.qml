@@ -26,18 +26,32 @@ Item {
   property bool discharging: false
   readonly property bool connected: root.perf !== null
   readonly property real cpuPct: root.connected ? root.perf.cpu_percent || 0 : 0
-  readonly property real memPct: root.connected ? root.perf.mem_percent || 0 : 0
+  // RAM term of the stress reading: the panel RAM bar's solid fraction
+  // (used RAM + used swap over the combined total), so the battery glyph
+  // always follows the fullest of the three panel bars (CPU, RAM, VRAM).
+  readonly property real memBarPct: {
+    if (!root.connected)
+      return 0
+    var memTotal = root.perf.mem_total_kb || 0
+    var memAvail = root.perf.mem_avail_kb || 0
+    var swapTotal = root.perf.swap_total_kb || 0
+    var swapFree = root.perf.swap_free_kb || 0
+    var total = memTotal + swapTotal
+    if (total <= 0)
+      return 0
+    return (memTotal - memAvail + swapTotal - swapFree) / total * 100
+  }
   readonly property real vramPct: root.gpu ? root.gpu.vram_pct || 0 : 0
-  readonly property real topPct: Math.max(root.cpuPct, root.memPct, root.vramPct)
+  readonly property real topPct: Math.max(root.cpuPct, root.memBarPct, root.vramPct)
   // Inset past the tray overlap (its chamfer cut) plus breathing room.
   readonly property real rowLeft: Spacing.sm + Spacing.sm
   readonly property real rowRight: Spacing.sm + Spacing.sm
   readonly property real iconSize: Typography.lg
 
   function topSource() {
-    if (root.vramPct >= root.memPct && root.vramPct >= root.cpuPct)
+    if (root.vramPct >= root.memBarPct && root.vramPct >= root.cpuPct)
       return "VRAM"
-    if (root.memPct >= root.cpuPct)
+    if (root.memBarPct >= root.cpuPct)
       return "RAM"
     return "CPU"
   }
@@ -62,10 +76,12 @@ Item {
 
   Component.onCompleted: root.refresh()
 
-  Timer {
+  // Phases 0/1700/3400 across the three bar pollers keep their bursts
+  // from ever landing together (see ui/PolledTimer.qml).
+  PolledTimer {
     interval: 5000
+    phase: 3400
     running: true
-    repeat: true
 
     onTriggered: root.refresh()
   }

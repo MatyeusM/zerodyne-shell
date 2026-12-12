@@ -45,7 +45,9 @@ PanelWindow {
     if (!statusProc.running)
       statusProc.running = true
   }
-  // Instant: the wifi monitor rescans lazily in the background.
+  // Instant cache read; a stale cache makes the daemon kick one
+  // background rescan for the next read. Full radio scans only happen
+  // while this panel is open and polling.
   function fetchScan() {
     if (scanProc.running)
       return
@@ -53,8 +55,9 @@ PanelWindow {
     scanProc.running = true
   }
   // Forced synchronous rescan after state changes: `status wifi` serves a
-  // background cache (up to 30s stale), so without this the list keeps the
-  // old in-use flags and rows stay unclickable after disconnect/connect.
+  // cache refreshed on demand while this panel is open, so without this
+  // the list keeps the old in-use flags and rows stay unclickable after
+  // disconnect/connect.
   function refreshScan() {
     if (!rescanProc.running)
       rescanProc.running = true
@@ -152,8 +155,9 @@ PanelWindow {
       root.refresh()
   }
 
-  // Live updates while open: stats every few seconds, networks as the
-  // background monitor rescans. No buttons; the daemon owns freshness.
+  // Live updates while open: stats every few seconds; scan-cache reads
+  // every 15s, which is also what drives on-demand rescans (the daemon
+  // never scans while this panel is closed).
   Timer {
     interval: 3000
     running: root.open
@@ -205,8 +209,8 @@ PanelWindow {
   }
   // Forced rescan (`exec wifi-scan rescan` returns fresh networks under
   // data): reconciles the list right after disconnect/connect/forget
-  // instead of waiting for the 30s background refresh. Own Process so ops
-  // on execProc are never blocked behind a seconds-long radio scan.
+  // instead of waiting for the next on-demand cache refresh. Own Process
+  // so ops on execProc are never blocked behind a seconds-long radio scan.
   Process {
     id: rescanProc
 

@@ -73,10 +73,12 @@ Item {
 
   Component.onCompleted: root.refresh()
 
-  Timer {
+  // Phases 0/1700/3400 across the three bar pollers keep their bursts
+  // from ever landing together (see ui/PolledTimer.qml).
+  PolledTimer {
     interval: 5000
+    phase: 1700
     running: true
-    repeat: true
 
     onTriggered: root.refresh()
   }

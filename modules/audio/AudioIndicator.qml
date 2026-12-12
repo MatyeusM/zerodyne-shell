@@ -90,10 +90,11 @@ Item {
   // so both clock arms match. The percent Text takes its natural width so
   // the group breathes when digits come and go, and the group centers
   // between fill spacers so it always reads as centered.
-  Timer {
+  // Phases 0/1700/3400 across the three bar pollers keep their bursts
+  // from ever landing together (see ui/PolledTimer.qml).
+  PolledTimer {
     interval: 5000
     running: true
-    repeat: true
 
     onTriggered: root.refresh()
   }
