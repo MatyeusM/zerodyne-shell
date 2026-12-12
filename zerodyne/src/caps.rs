@@ -19,7 +19,6 @@ pub const TOOLS: &[&str] = &[
     "wpctl",
     "systemctl",
     "hyprctl",
-    "amd-smi",
     "powerprofilesctl",
 ];
 
