@@ -1,10 +1,10 @@
 # zerodyne
 
-A pure-Rust + egui replica of the quickshell desktop in `../` — same
+A pure-Rust + egui replica of the quickshell desktop — same
 bar, panels, launcher, lock screen, wallpaper, toasts and tray,
 rebuilt on a custom Wayland **layer-shell** egui backend (no Quickshell,
-no QML). This is a temporary working copy (the parent repo ignores
-`zerodyne/`); the painting crate (`zerodyne-ui`) is structured to
+no QML). The previous implementation lives under `archive/`
+(gitignored); the painting crate (`zerodyne-ui`) is structured to
 become the shared UI library with Aperture.
 
 ## Layout
