@@ -121,6 +121,7 @@ pub struct Backend {
     pub control_rx: Receiver<ControlCommand>,
     pub shell_event_rx: Receiver<ShellEvent>,
     pub started: Instant,
+    pub launcher_cmd_at: Option<Instant>,
     pub verbose: bool,
     pub exit: bool,
 }
@@ -208,6 +209,7 @@ pub fn run_shell(core: Arc<Core>, control_rx: Receiver<ControlCommand>, verbose:
         control_rx,
         shell_event_rx: shell_events_rx,
         started: Instant::now(),
+        launcher_cmd_at: None,
         verbose,
         exit: false,
     };
@@ -310,7 +312,7 @@ impl Backend {
         let wait = due.saturating_duration_since(now);
         // Floor at 5ms: a due time in the past is processed next
         // iteration; never busy-spin on scheduler state alone.
-        wait.as_millis().clamp(5, 100) as i32
+        wait.as_millis().clamp(5, 16) as i32
     }
 
     fn drain_shell_events(&mut self, qh: &QueueHandle<Self>) {
@@ -344,7 +346,22 @@ impl Backend {
         while let Ok(command) = self.control_rx.try_recv() {
             match command {
                 ControlCommand::Quit => self.exit = true,
-                ControlCommand::ToggleLauncher => self.app.toggle_launcher(),
+                ControlCommand::ToggleLauncher => {
+                    let at = Instant::now();
+                    self.app.toggle_launcher();
+                    if self.verbose {
+                        eprintln!(
+                            "zerodyne: timing backend drain t={} opening={}",
+                            timing_now_ms(),
+                            self.app.launcher_open
+                        );
+                    }
+                    self.launcher_cmd_at = if self.app.launcher_open {
+                        Some(at)
+                    } else {
+                        None
+                    };
+                }
                 ControlCommand::TogglePower => self.app.toggle_power(),
                 ControlCommand::Lock(reply) => {
                     let _ = reply.send(self.app.lock());
@@ -593,9 +610,19 @@ impl Backend {
             ..RawInput::default()
         };
 
+        let paint_started = Instant::now();
         let mut full_output = self
             .egui_ctx
             .run_ui(input, |ui| self.app.paint_surface(kind, ui, &output_name));
+        let paint_elapsed = paint_started.elapsed();
+        if matches!(kind, SurfaceKind::Launcher | SurfaceKind::Panels)
+            && paint_elapsed > Duration::from_millis(8)
+        {
+            eprintln!(
+                "zerodyne: timing slow paint {kind:?} {paint_elapsed:?} t={}",
+                timing_now_ms()
+            );
+        }
         let cursor_icon = full_output.platform_output.cursor_icon;
         if self.surfaces[index].pointer_inside && self.cursor_shown != Some(cursor_icon) {
             self.cursor_shown = Some(cursor_icon);
@@ -643,6 +670,26 @@ impl Backend {
                 &mut full_output.textures_delta,
             )
         };
+        if kind == SurfaceKind::Launcher
+            && let Some(at) = self.launcher_cmd_at.take()
+        {
+            eprintln!(
+                "zerodyne: timing launcher first frame +{:?} after drain t={}",
+                at.elapsed(),
+                timing_now_ms()
+            );
+        }
+        if kind == SurfaceKind::Panels
+            && self.app.tray_menu_open
+            && self.app.tray_menu.is_some()
+            && let Some(at) = self.app.tray_menu_opened_at.take()
+        {
+            eprintln!(
+                "zerodyne: timing tray menu first frame +{:?} after click t={}",
+                at.elapsed(),
+                timing_now_ms()
+            );
+        }
         if kind == SurfaceKind::Toasts {
             // Pointer input only over the painted toast cards
             // (QML `mask: Region(item=toastColumn)`).
@@ -868,4 +915,12 @@ fn map_cursor(icon: egui::CursorIcon) -> SctkCursorIcon {
         E::ResizeNeSw => SctkCursorIcon::NeswResize,
         _ => SctkCursorIcon::Default,
     }
+}
+
+/// Wall-clock milliseconds for cross-thread timing logs.
+fn timing_now_ms() -> u128 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0)
 }

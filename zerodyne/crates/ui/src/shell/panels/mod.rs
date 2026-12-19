@@ -74,6 +74,7 @@ pub fn close_all(app: &mut ShellApp) {
     app.open_power = false;
     app.tray_menu_open = false;
     app.tray_menu = None;
+    app.tray_menu_opened_at = None;
 }
 
 /// Standard card frame: surface fill + 2px primary chamfered ring.

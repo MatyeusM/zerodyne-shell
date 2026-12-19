@@ -279,6 +279,8 @@ pub struct ShellApp {
     pub launcher_query: String,
     pub launcher_selected: usize,
     launcher_index: Option<zerodyne_core::desktop::LauncherIndex>,
+    launcher_opened_at: Option<Instant>,
+    pub tray_menu_opened_at: Option<Instant>,
     launcher_rx: Option<Receiver<Vec<zerodyne_core::desktop::DesktopEntry>>>,
     launcher_focus_pending: bool,
     launcher_save_due: Option<Instant>,
@@ -415,6 +417,8 @@ impl ShellApp {
             launcher_query: String::new(),
             launcher_selected: 0,
             launcher_index: None,
+            launcher_opened_at: None,
+            tray_menu_opened_at: None,
             launcher_rx: None,
             launcher_focus_pending: false,
             launcher_save_due: None,
@@ -447,6 +451,10 @@ impl ShellApp {
             scroll_bt: 0.0,
         };
         app.refresh_hypr();
+        // Preload desktop entries (like QML's DesktopEntries
+        // singleton, scanned at startup) so the first launcher
+        // open is instant; later opens refresh in the background.
+        app.spawn_launcher_reload();
         // Warm the wifi scan cache in the background so the first
         // panel open already has a populated list (the scan itself
         // takes seconds; the QML daemon had the same cold start).
@@ -604,9 +612,15 @@ impl ShellApp {
     pub fn toggle_launcher(&mut self) {
         if self.launcher_open {
             self.launcher_open = false;
+            self.launcher_opened_at = None;
             return;
         }
         self.launcher_open = true;
+        self.launcher_opened_at = Some(Instant::now());
+        eprintln!(
+            "zerodyne: timing launcher toggle-open t={}",
+            timing_now_ms()
+        );
         self.launcher_query.clear();
         self.launcher_selected = 0;
         self.launcher_focus_pending = true;
@@ -631,6 +645,14 @@ impl ShellApp {
                     Some(index) => index.freq().clone(),
                     None => zerodyne_core::desktop::load_freq(),
                 };
+                if let Some(opened_at) = self.launcher_opened_at.take() {
+                    eprintln!(
+                        "zerodyne: timing launcher scan ready +{:?} ({} entries) t={}",
+                        opened_at.elapsed(),
+                        entries.len(),
+                        timing_now_ms()
+                    );
+                }
                 self.launcher_index =
                     Some(zerodyne_core::desktop::LauncherIndex::new(entries, freq));
                 self.generation += 1;
@@ -728,6 +750,14 @@ impl ShellApp {
 
 /// Bake the brand-coloured crystal SVG on a worker thread and send
 /// the SVG text back (the UI thread never touches the filesystem).
+/// Wall-clock milliseconds for cross-thread timing logs.
+pub(crate) fn timing_now_ms() -> u128 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0)
+}
+
 fn spawn_wallpaper_bake(core: Arc<Core>, tx: std::sync::mpsc::Sender<String>) {
     std::thread::spawn(move || {
         let hex = "#2bfdf4";

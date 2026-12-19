@@ -172,6 +172,13 @@ fn dispatch(_core: &Core, control_tx: &Sender<ControlCommand>, req: &Request) ->
             Response::ok(json!({"stopping": true}))
         }
         "toggle-launcher" => {
+            eprintln!(
+                "zerodyne: timing ipc recv t={}",
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_millis())
+                    .unwrap_or(0)
+            );
             let _ = control_tx.send(ControlCommand::ToggleLauncher);
             Response::ok(json!({"message": "ok"}))
         }

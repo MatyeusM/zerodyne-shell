@@ -13,7 +13,7 @@ use super::model::{
     self, AudioView, BandView, GpuView, LinkView, PerformanceView, QrView, WifiScanView,
 };
 use super::worker::{ExecTag, SourceKey, WorkerEvent, spawn_exec, spawn_status};
-use super::{BtPending, ShellApp};
+use super::{BtPending, ShellApp, timing_now_ms};
 
 impl ShellApp {
     pub(crate) fn request_status(&mut self, source: SourceKey) {
@@ -545,12 +545,19 @@ impl ShellApp {
         if showing_this {
             self.tray_menu_open = false;
             self.tray_menu = None;
+            self.tray_menu_opened_at = None;
         } else {
             self.open_tray_menu(item);
         }
     }
 
     pub(crate) fn open_tray_menu(&mut self, item: &zerodyne_core::tray::TrayItem) {
+        self.tray_menu_opened_at = Some(Instant::now());
+        eprintln!(
+            "zerodyne: timing tray click t={} item={}",
+            timing_now_ms(),
+            item.title
+        );
         let (Some(handle), Some(menu_path)) = (&self.tray_handle, &item.menu_path) else {
             return;
         };
