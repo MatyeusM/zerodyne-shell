@@ -73,11 +73,13 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
             pos2(x, rect.min.y + PADDING),
             vec2(*width, ICON_SIZE + SPACE_SM + label_h),
         );
-        let resp = ui.interact(
-            col,
-            Id::unique(("power-entry", entry.label)),
-            Sense::click(),
-        );
+        let resp = ui
+            .interact(
+                col,
+                Id::unique(("power-entry", entry.label)),
+                Sense::click(),
+            )
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
         let color = if resp.hovered() && !busy {
             palette.secondary
         } else {

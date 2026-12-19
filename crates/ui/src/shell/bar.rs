@@ -160,8 +160,9 @@ fn paint_workspaces(app: &mut ShellApp, ui: &mut Ui, painter: &Painter, bar: Rec
             palette.text
         };
         if enabled {
-            let response =
-                ui.interact(brect, Id::unique(("workspace-button", *id)), Sense::click());
+            let response = ui
+                .interact(brect, Id::unique(("workspace-button", *id)), Sense::click())
+                .on_hover_cursor(egui::CursorIcon::PointingHand);
             let (hovered, clicked) = (response.hovered(), response.clicked());
             response.on_hover_cursor(egui::CursorIcon::PointingHand);
             if hovered {
@@ -199,7 +200,9 @@ fn paint_clock(app: &mut ShellApp, ui: &mut Ui, painter: &Painter, bar: Rect) ->
         Sides::NO_TOP,
         palette.primary,
     );
-    let response = ui.interact(rect, Id::unique("bar-clock"), Sense::click());
+    let response = ui
+        .interact(rect, Id::unique("bar-clock"), Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
     let (hovered, clicked) = (response.hovered(), response.clicked());
     response.on_hover_cursor(egui::CursorIcon::PointingHand);
     let color = if hovered {

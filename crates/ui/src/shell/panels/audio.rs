@@ -301,7 +301,9 @@ fn paint_device_list(
                     source.index,
                 )
             };
-            let resp = ui.interact(row_rect, Id::unique((salt, i)), Sense::click());
+            let resp = ui
+                .interact(row_rect, Id::unique((salt, i)), Sense::click())
+                .on_hover_cursor(egui::CursorIcon::PointingHand);
             let hovered = resp.hovered();
             let color = if hovered {
                 palette.secondary

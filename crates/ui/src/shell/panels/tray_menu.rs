@@ -80,7 +80,9 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
     if depth > 1 {
         let back_rect = Rect::from_min_size(pos2(body.min.x, y), vec2(inner_w, ROW_H));
         if back_rect.intersects(body) {
-            let resp = ui.interact(back_rect, Id::unique("tray-menu-back"), Sense::click());
+            let resp = ui
+                .interact(back_rect, Id::unique("tray-menu-back"), Sense::click())
+                .on_hover_cursor(egui::CursorIcon::PointingHand);
             if resp.hovered() {
                 shapes::fill_rect(&clip, back_rect, palette.alt_surface);
             }
@@ -192,11 +194,14 @@ fn paint_entry(
     }
     let enabled = entry.enabled;
     let resp = if enabled {
-        Some(ui.interact(
-            rect,
-            Id::unique(("tray-menu-entry", entry.id)),
-            Sense::click(),
-        ))
+        Some(
+            ui.interact(
+                rect,
+                Id::unique(("tray-menu-entry", entry.id)),
+                Sense::click(),
+            )
+            .on_hover_cursor(egui::CursorIcon::PointingHand),
+        )
     } else {
         None
     };

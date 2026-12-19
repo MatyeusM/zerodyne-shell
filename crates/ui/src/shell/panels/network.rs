@@ -240,7 +240,9 @@ fn paint_hero(app: &mut ShellApp, ui: &mut Ui, _card: &Rect, x: f32, y: f32, inn
     // Actions: QR always; disconnect only on wifi.
     let qr_cx = x + inner_w - 10.0;
     let qr_rect = Rect::from_center_size(pos2(qr_cx, cy), vec2(24.0, 24.0));
-    let qr_resp = ui.interact(qr_rect, Id::unique("hero-qr"), Sense::click());
+    let qr_resp = ui
+        .interact(qr_rect, Id::unique("hero-qr"), Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
     let qr_color = if qr_resp.hovered() {
         palette.secondary
     } else {
@@ -255,7 +257,9 @@ fn paint_hero(app: &mut ShellApp, ui: &mut Ui, _card: &Rect, x: f32, y: f32, inn
     if link_type == "wifi" {
         let disc_cx = qr_cx - 32.0;
         let disc_rect = Rect::from_center_size(pos2(disc_cx, cy), vec2(24.0, 24.0));
-        let disc_resp = ui.interact(disc_rect, Id::unique("hero-disconnect"), Sense::click());
+        let disc_resp = ui
+            .interact(disc_rect, Id::unique("hero-disconnect"), Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
         let disc_color = if disc_resp.hovered() {
             palette.secondary
         } else {
@@ -401,11 +405,13 @@ fn paint_band(
     for (value, label) in options.iter().zip(labels.iter()) {
         let w = shapes::text_width(&painter, label, &font);
         let rect = Rect::from_min_size(pos2(ox, y), vec2(w, label_h));
-        let resp = ui.interact(
-            rect,
-            Id::unique(("band-option", value.as_str())),
-            Sense::click(),
-        );
+        let resp = ui
+            .interact(
+                rect,
+                Id::unique(("band-option", value.as_str())),
+                Sense::click(),
+            )
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
         let selected = band.selected == *value;
         let color = if selected {
             palette.primary

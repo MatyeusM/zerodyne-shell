@@ -626,8 +626,17 @@ impl Backend {
         let cursor_icon = full_output.platform_output.cursor_icon;
         if self.surfaces[index].pointer_inside && self.cursor_shown != Some(cursor_icon) {
             self.cursor_shown = Some(cursor_icon);
-            if let Some(themed) = &self.themed_pointer {
-                let _ = themed.set_cursor(&self.conn, map_cursor(cursor_icon));
+            if self.verbose {
+                eprintln!(
+                    "zerodyne: timing cursor {cursor_icon:?} on {:?}",
+                    self.surfaces[index].kind
+                );
+            }
+            if self.verbose
+                && let Some(themed) = &self.themed_pointer
+                && let Err(error) = themed.set_cursor(&self.conn, map_cursor(cursor_icon))
+            {
+                eprintln!("zerodyne: set_cursor failed: {error:?}");
             }
         }
         let clipped = self

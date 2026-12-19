@@ -115,11 +115,14 @@ fn paint_row(app: &mut ShellApp, ui: &mut Ui, painter: &Painter, rect: Rect, net
     // Main row interact first; trailing action interacts after win
     // clicks in their own rects (egui topmost-wins).
     let row_resp = if !net.in_use {
-        Some(ui.interact(
-            rect,
-            Id::unique(("wifi-row", net.ssid.as_str())),
-            Sense::click(),
-        ))
+        Some(
+            ui.interact(
+                rect,
+                Id::unique(("wifi-row", net.ssid.as_str())),
+                Sense::click(),
+            )
+            .on_hover_cursor(egui::CursorIcon::PointingHand),
+        )
     } else {
         None
     };
@@ -145,11 +148,14 @@ fn paint_row(app: &mut ShellApp, ui: &mut Ui, painter: &Painter, rect: Rect, net
         forget_cx = Some(cursor - 8.0);
         cursor -= 16.0 + SPACE_XS;
         let frect = Rect::from_center_size(pos2(forget_cx.unwrap(), cy), vec2(24.0, 24.0));
-        forget_resp = Some(ui.interact(
-            frect,
-            Id::unique(("wifi-forget", net.ssid.as_str())),
-            Sense::click(),
-        ));
+        forget_resp = Some(
+            ui.interact(
+                frect,
+                Id::unique(("wifi-forget", net.ssid.as_str())),
+                Sense::click(),
+            )
+            .on_hover_cursor(egui::CursorIcon::PointingHand),
+        );
     }
 
     icon(
@@ -249,7 +255,9 @@ fn paint_prompt(app: &mut ShellApp, ui: &mut Ui, painter: &Painter, rect: Rect) 
         vec2(join_w, rect.height()),
     );
     let disabled = app.network_busy;
-    let join_resp = ui.interact(join_rect, Id::unique("wifi-join"), Sense::click());
+    let join_resp = ui
+        .interact(join_rect, Id::unique("wifi-join"), Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
     let fill = if disabled || join_resp.hovered() {
         palette.surface
     } else {
@@ -282,7 +290,9 @@ fn paint_prompt(app: &mut ShellApp, ui: &mut Ui, painter: &Painter, rect: Rect) 
         pos2(join_rect.max.x + SPACE_XS, rect.min.y),
         vec2(cancel_w, rect.height()),
     );
-    let cancel_resp = ui.interact(cancel_rect, Id::unique("wifi-cancel"), Sense::click());
+    let cancel_resp = ui
+        .interact(cancel_rect, Id::unique("wifi-cancel"), Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
     let cancel_color = if cancel_resp.hovered() {
         palette.secondary
     } else {

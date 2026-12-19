@@ -124,7 +124,9 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
         if selected {
             crate::shapes::fill_rect(&painter, row_rect, palette.alt_surface);
         }
-        let resp = ui.interact(row_rect, Id::unique(("launcher-row", i)), Sense::click());
+        let resp = ui
+            .interact(row_rect, Id::unique(("launcher-row", i)), Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
         if resp.hovered() && app.hover_armed {
             app.launcher_selected = i;
         }

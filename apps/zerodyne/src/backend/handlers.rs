@@ -155,10 +155,13 @@ impl SeatHandler for Backend {
                 ThemeSpec::default(),
             ) {
                 Ok(themed) => self.themed_pointer = Some(themed),
-                Err(_) => match self.seat_state.get_pointer(qh, &seat) {
-                    Ok(pointer) => self.pointer = Some(pointer),
-                    Err(error) => eprintln!("zerodyne: pointer unavailable: {error}"),
-                },
+                Err(error) => {
+                    eprintln!("zerodyne: themed pointer unavailable ({error:?}), plain fallback");
+                    match self.seat_state.get_pointer(qh, &seat) {
+                        Ok(pointer) => self.pointer = Some(pointer),
+                        Err(error) => eprintln!("zerodyne: pointer unavailable: {error}"),
+                    }
+                }
             }
         }
     }

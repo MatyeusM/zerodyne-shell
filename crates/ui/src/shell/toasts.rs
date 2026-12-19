@@ -99,7 +99,9 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
             pos2(x, y + (1.0 - ease_y) * (layout.height + SPACING)),
             vec2(CARD_W, layout.height),
         );
-        let resp = ui.interact(rect, Id::unique(("toast", layout.id)), Sense::click());
+        let resp = ui
+            .interact(rect, Id::unique(("toast", layout.id)), Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
         if resp.hovered() {
             app.notif_hovered = Some(layout.id);
         }

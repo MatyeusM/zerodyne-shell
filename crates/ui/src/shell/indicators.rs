@@ -86,17 +86,42 @@ pub fn paint_audio(app: &mut ShellApp, ui: &mut Ui, clock_rect: Rect, bar: Rect)
     let input_muted = !connected || audio.as_ref().is_none_or(|a| a.input_muted_qml());
 
     // Zones first (interacts under the painted content): the mic
-    // zone is the right 44px strip, the output zone the rest.
+    // zone starts at the painted mic glyph's box left edge (QML
+    // sized its zone as rowRight + iconSize from the right edge,
+    // which only aligns when the centred group fills the inner
+    // width; deriving it from the actual layout keeps the glyph
+    // fully clickable at any percentage width).
+    let pct_text = if connected {
+        format!("{volume_pct}%")
+    } else {
+        "--".to_string()
+    };
+    let pct_font = mono(FONT_SM);
+    let pct_w = shapes::text_width(&painter, &pct_text, &pct_font);
+    let mut group_w = pct_w + SPACE_XS + ICON_SIZE + SPACE_XS + ICON_SIZE;
+    if sink_bt {
+        group_w += ICON_SIZE - 2.0; // badge overlaps the device glyph by 2px
+    }
+    let inner_x = segment.min.x + 2.0 * SPACE_SM;
+    let inner_w = BAR_INDICATOR_WIDTH - 4.0 * SPACE_SM;
+    let group_x = inner_x + (inner_w - group_w) / 2.0;
+    let mic_box_left = group_x
+        + pct_w
+        + SPACE_XS
+        + ICON_SIZE
+        + if sink_bt { ICON_SIZE - 2.0 } else { 0.0 }
+        + SPACE_XS;
     let mic_zone = Rect::from_min_size(
-        pos2(segment.max.x - 44.0, segment.min.y),
-        vec2(44.0, BAR_HEIGHT),
+        pos2(mic_box_left, segment.min.y),
+        vec2(segment.max.x - mic_box_left, BAR_HEIGHT),
     );
-    let out_zone = Rect::from_min_size(
-        segment.min,
-        vec2(mic_zone.min.x - segment.min.x, BAR_HEIGHT),
-    );
-    let out_resp = ui.interact(out_zone, egui::Id::unique("audio-out-zone"), Sense::click());
-    let mic_resp = ui.interact(mic_zone, egui::Id::unique("audio-mic-zone"), Sense::click());
+    let out_zone = Rect::from_min_size(segment.min, vec2(mic_box_left - segment.min.x, BAR_HEIGHT));
+    let out_resp = ui
+        .interact(out_zone, egui::Id::unique("audio-out-zone"), Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    let mic_resp = ui
+        .interact(mic_zone, egui::Id::unique("audio-mic-zone"), Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
     let out_hover = out_resp.hovered();
     let mic_hover = mic_resp.hovered();
     let (out_clicked, out_mid, out_right) = (
@@ -144,21 +169,9 @@ pub fn paint_audio(app: &mut ShellApp, ui: &mut Ui, clock_rect: Rect, bar: Rect)
         app.open_audio = !app.open_audio;
     }
 
-    // Content: centred group inside 24px insets.
-    let pct_text = if connected {
-        format!("{volume_pct}%")
-    } else {
-        "--".to_string()
-    };
-    let pct_font = mono(FONT_SM);
-    let pct_w = shapes::text_width(&painter, &pct_text, &pct_font);
-    let mut group_w = pct_w + SPACE_XS + ICON_SIZE + SPACE_XS + ICON_SIZE;
-    if sink_bt {
-        group_w += ICON_SIZE - 2.0; // badge overlaps the device glyph by 2px
-    }
-    let inner_x = segment.min.x + 2.0 * SPACE_SM;
-    let inner_w = BAR_INDICATOR_WIDTH - 4.0 * SPACE_SM;
-    let mut x = inner_x + (inner_w - group_w) / 2.0;
+    // Content: centred group inside 24px insets (layout computed
+    // above for the click zones).
+    let mut x = group_x;
     let cy = segment.center().y;
 
     let out_color = if out_muted {
@@ -254,8 +267,12 @@ pub fn paint_connectivity(app: &mut ShellApp, ui: &mut Ui, clock_rect: Rect, bar
         vec2(cell, cell),
     );
 
-    let bt_resp = ui.interact(bt_rect, egui::Id::unique("conn-bt"), Sense::click());
-    let wifi_resp = ui.interact(wifi_rect, egui::Id::unique("conn-wifi"), Sense::click());
+    let bt_resp = ui
+        .interact(bt_rect, egui::Id::unique("conn-bt"), Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    let wifi_resp = ui
+        .interact(wifi_rect, egui::Id::unique("conn-wifi"), Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
 
     let bt_icon = icons::bluetooth_icon(app.bt_powered, app.bt_connected_count > 0);
     let bt_color = if !app.bt_powered {
@@ -345,7 +362,9 @@ pub fn paint_performance(app: &mut ShellApp, ui: &mut Ui, right_edge: f32, bar: 
     let vram_pct = gpu.as_ref().map(|g| g.vram_pct).unwrap_or(0.0) as f32;
     let top_pct = cpu_pct.max(mem_pct).max(vram_pct);
 
-    let resp = ui.interact(segment, egui::Id::unique("perf-indicator"), Sense::click());
+    let resp = ui
+        .interact(segment, egui::Id::unique("perf-indicator"), Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
     let hovered = resp.hovered();
     app.perf_tooltip = hovered && connected;
     let color = if hovered {
@@ -410,7 +429,9 @@ pub fn paint_power(app: &mut ShellApp, ui: &mut Ui, bar: Rect) -> Rect {
         palette.primary,
     );
     app.bar_rects.power = segment;
-    let resp = ui.interact(segment, egui::Id::unique("power-indicator"), Sense::click());
+    let resp = ui
+        .interact(segment, egui::Id::unique("power-indicator"), Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
     let color = if resp.hovered() {
         palette.secondary
     } else {
@@ -465,11 +486,13 @@ pub fn paint_tray(app: &mut ShellApp, ui: &mut Ui, output: &str) {
             ),
             vec2(32.0, BAR_HEIGHT),
         );
-        let resp = ui.interact(
-            cell,
-            egui::Id::unique(("tray-item", item.bus_name.as_str(), item.path.as_str())),
-            Sense::click(),
-        );
+        let resp = ui
+            .interact(
+                cell,
+                egui::Id::unique(("tray-item", item.bus_name.as_str(), item.path.as_str())),
+                Sense::click(),
+            )
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
         if resp.hovered() {
             crate::shapes::fill_rect(&painter, cell, palette.alt_surface);
         }

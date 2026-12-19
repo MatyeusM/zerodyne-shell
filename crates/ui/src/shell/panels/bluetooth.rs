@@ -347,11 +347,13 @@ fn paint_row(app: &mut ShellApp, ui: &mut Ui, rect: Rect, proj: &Proj) {
     let painter = ui.painter().clone();
     let palette = app.tokens.palette;
     let cy = rect.center().y;
-    let resp = ui.interact(
-        rect,
-        Id::unique(("bt-row", proj.address.as_str())),
-        Sense::click(),
-    );
+    let resp = ui
+        .interact(
+            rect,
+            Id::unique(("bt-row", proj.address.as_str())),
+            Sense::click(),
+        )
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
     let hovered = resp.hovered();
     let main_color = if proj.connected {
         palette.primary
@@ -372,11 +374,13 @@ fn paint_row(app: &mut ShellApp, ui: &mut Ui, rect: Rect, proj: &Proj) {
 
     let forget_resp = if proj.known {
         let frect = Rect::from_center_size(pos2(rect.max.x - SPACE_SM - 8.0, cy), vec2(24.0, 24.0));
-        let r = ui.interact(
-            frect,
-            Id::unique(("bt-forget", proj.address.as_str())),
-            Sense::click(),
-        );
+        let r = ui
+            .interact(
+                frect,
+                Id::unique(("bt-forget", proj.address.as_str())),
+                Sense::click(),
+            )
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
         let color = if r.hovered() {
             palette.secondary
         } else {
@@ -537,7 +541,9 @@ fn paint_hero(app: &mut ShellApp, ui: &mut Ui, x: f32, y: f32, inner_w: f32) {
         };
         let busy = app.in_flight_exec.contains(&ExecArea::BluetoothPanel);
         let rect = Rect::from_center_size(pos2(x + inner_w - 10.0, cy), vec2(24.0, 24.0));
-        let resp = ui.interact(rect, Id::unique("bt-power-action"), Sense::click());
+        let resp = ui
+            .interact(rect, Id::unique("bt-power-action"), Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
         let color = if busy {
             palette.muted
         } else if resp.hovered() {
