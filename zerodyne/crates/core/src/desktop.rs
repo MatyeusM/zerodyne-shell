@@ -234,7 +234,13 @@ fn collect_from_dir(
         let Ok(relative) = path.strip_prefix(root) else {
             continue;
         };
-        let id = relative.display().to_string().replace('/', "-");
+        // Freedesktop/Quickshell desktop ID: relative path with '/'
+        // -> '-', without the ".desktop" suffix. Must match the
+        // launcher frequency cache keys ("firefox", "dev.zed.Zed").
+        let mut id = relative.display().to_string().replace('/', "-");
+        if let Some(stripped) = id.strip_suffix(".desktop") {
+            id = stripped.to_string();
+        }
         if !seen.insert(id.clone()) {
             continue; // higher-precedence dir already claimed this id
         }
@@ -337,11 +343,8 @@ fn freq_path() -> PathBuf {
 }
 
 fn legacy_freq_path() -> PathBuf {
-    if let Ok(home) = std::env::var("XDG_CACHE_HOME")
-        && !home.is_empty()
-    {
-        return PathBuf::from(home).join("zerodyne").join("launcher.json");
-    }
+    // The QML shell hard-coded $HOME/.cache (it ignored
+    // XDG_CACHE_HOME), so the legacy fallback must not consult it.
     let home = std::env::var("HOME").unwrap_or_default();
     PathBuf::from(home)
         .join(".cache")
@@ -641,6 +644,27 @@ mod tests {
             expand_exec(&entry),
             ["run", "--icon", "myicon", "My App", "100%"]
         );
+    }
+
+    #[test]
+    fn collected_ids_strip_desktop_suffix() {
+        let root = std::env::temp_dir().join(format!("zy-ids-{}", std::process::id()));
+        let apps = root.join("applications");
+        let sub = apps.join("sub");
+        std::fs::create_dir_all(&sub).unwrap();
+        let entry =
+            |name: &str| format!("[Desktop Entry]\nType=Application\nName={name}\nExec=run\n");
+        std::fs::write(apps.join("dev.zed.Zed.desktop"), entry("Zed")).unwrap();
+        std::fs::write(sub.join("bar.desktop"), entry("Bar")).unwrap();
+        let mut seen = HashSet::new();
+        let mut out = Vec::new();
+        collect_from_dir(&apps, &apps, &mut seen, &mut out);
+        let mut ids: Vec<&str> = out.iter().map(|e| e.id.as_str()).collect();
+        ids.sort();
+        // Cache keys in ~/.cache/zerodyne/launcher.json are these
+        // suffix-stripped IDs ("firefox", "dev.zed.Zed", ...).
+        assert_eq!(ids, ["dev.zed.Zed", "sub-bar"]);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
