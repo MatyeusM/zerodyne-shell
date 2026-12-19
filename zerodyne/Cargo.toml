@@ -1,25 +1,22 @@
-[package]
-name = "zerodyne"
+[workspace]
+resolver = "2"
+members = ["crates/action-flags", "crates/ui", "crates/core", "apps/zerodyne"]
+default-members = ["crates/action-flags", "crates/ui", "crates/core", "apps/zerodyne"]
+
+[workspace.package]
 version = "0.1.0"
 edition = "2024"
-description = "Rust rewrite of the zerodyne local daemon (review candidate)"
+license = "MIT"
+authors = ["zerodyne contributors"]
+description = "zerodyne: pure-Rust egui desktop shell"
 
-[lib]
-name = "zerodyne"
-path = "src/lib.rs"
-
-[[bin]]
-name = "zerodyne"
-path = "src/main.rs"
-
-[dependencies]
-anyhow = "1"
-libc = "0.2"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+[workspace.dependencies]
+action-flags = { path = "crates/action-flags" }
+zerodyne-ui = { path = "crates/ui" }
+zerodyne-core = { path = "crates/core" }
 
 [profile.release]
-# Size-first: this is a short-lived local daemon, not a compute benchmark.
+# Size-first like the old zerodyne daemon profile.
 opt-level = "z"
 lto = true
 codegen-units = 1

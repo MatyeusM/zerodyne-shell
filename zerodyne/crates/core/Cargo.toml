@@ -1,0 +1,19 @@
+[package]
+name = "zerodyne-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "zerodyne pure-Rust core: system observation/control (monitors, interactions, Hyprland, desktop entries, PAM)"
+
+[dependencies]
+anyhow = "1"
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Session/system-bus client for BlueZ, StatusNotifier tray, notifications.
+dbus = "0.9"
+
+[lib]
+name = "zerodyne_core"
+path = "src/lib.rs"

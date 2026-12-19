@@ -1,59 +1,97 @@
 # zerodyne
 
-The official zerodyne daemon — a Rust rewrite of the former Go implementation.
-It is the local observation/control backend for the quickshell desktop: QML polls
-`status <target>` and calls `exec <op>` over a line-delimited JSON Unix socket.
-
-`mise run build` compiles it to `bin/zerodyne`, which is the path
-`services/Zerodyne.qml` resolves via `Quickshell.shellPath("bin/zerodyne")`.
-
-## Build & checks
-
-```sh
-mise run build                    # -> bin/zerodyne
-mise run check                    # fmt check + clippy -D warnings + tests
-cd zerodyne && ./check.sh         # same gates, plus a release build
-```
-
-The release profile is size-first (`opt-level = "z"`, LTO, single codegen unit,
-`panic = "abort"`, strip) and produces a ~720 KB binary, versus ~6 MB for Go.
+A pure-Rust + egui replica of the quickshell desktop in `../` — same
+bar, panels, launcher, lock screen, wallpaper, toasts and tray,
+rebuilt on a custom Wayland **layer-shell** egui backend (no Quickshell,
+no QML). This is a temporary working copy (the parent repo ignores
+`zerodyne/`); the painting crate (`zerodyne-ui`) is structured to
+become the shared UI library with Aperture.
 
 ## Layout
 
-| File | Responsibility |
+| Crate | Responsibility |
 | --- | --- |
-| `src/ipc.rs` | newline-delimited JSON request/response protocol |
-| `src/runner.rs` | the single `Runner` boundary + `Ctx` deadlines/cancellation |
-| `src/paths.rs`, `src/caps.rs` | runtime paths, cached PATH capability probe |
-| `src/monitor/` | read-only `status <target>` monitors |
-| `src/interaction/` | state-changing `exec <op>` handlers |
-| `src/daemon.rs` | lock, socket, dispatch, idle exit, lazy client helpers |
-| `src/main.rs` | CLI entry point |
-| `tests/lifecycle.rs` | end-to-end socket/lifecycle integration tests |
+| `crates/action-flags` | Pacman-style CLI parsing (see below). Zero deps. |
+| `crates/core` (`zerodyne-core`) | System observation/control: ported zerodyne monitors + interactions (identical commands/parsers), plus Hyprland IPC, desktop entries, PAM auth, BlueZ live state, Notifications server, StatusNotifier tray host/watcher. No egui. |
+| `crates/ui` (`zerodyne-ui`) | Backend-agnostic egui painting: theme tokens (QML `style/`), fonts (Rajdhani + plain JetBrains Mono — **no Nerd Font**), MDI SVG icons (only the referenced set is embedded), chamfer shapes, widgets, and all shell views/state. Depends on egui only, never a windowing system. |
+| `apps/zerodyne` | Binary: `action-flags` CLI, IPC socket host, D-Bus-adjacent wiring, custom SCTK layer-shell + EGL/glow backend driving one egui `Context` with a viewport per surface. |
 
-Each `.rs` file is ≤300 lines excluding its `#[cfg(test)]` module. Edition 2024,
-no regex dependency (the four simple patterns are hand-written).
+Layering mirrors Aperture: views never call `std::fs`/`std::process`
+directly; slow work runs on worker threads (`ui::shell::worker`)
+reporting over `mpsc`, applied on the UI thread in `logic()`.
 
-## Deliberate implementation notes
+## CLI (pacman-style action flags)
 
-- **Command runner**: one shared `Runner` trait. `OutputRunner` discards stderr
-  (monitor probes), `CombinedRunner` keeps it (interactions, so error text like
-  "Secrets were required" survives).
-- **Cancellation**: `Ctx` carries both a deadline (daemon caps requests at 30s)
-  and a `CancelToken`. `run_process` kills the child when either fires, so
-  `stop()` interrupts an in-flight Wi-Fi scan instead of waiting for its 25s
-  timeout. `stop()` also verifies the process is gone and cleans up
-  socket/pidfile even after SIGKILL.
-- **Concurrency — is async needed?** No. Workloads are short subprocess calls
-  plus one background scanner, so `std::thread` is sufficient and keeps the
-  dependency graph (and binary) small. Accepted connections use 128 KB stacks
-  and a 64-client cap with progressive accept-error backoff; gateway/internet
-  pings run in two scoped threads so two unreachable hosts cost ~1s, not ~2s.
-  Registries/trackers use `RwLock`/`Mutex`; signals use an async-signal-safe
-  self-pipe that wakes the daemon's `poll` loop.
-- **Duration parity**: `parse_duration_nanos`/`go_duration` port Go's
-  `time.ParseDuration`/`Duration.String` (signs, both micro signs, fractional
-  rendering, overflow rejection) so the wire format stays identical.
-- **Float encoding**: `Response::ok` normalises whole `f64` values to integers
-  so the wire JSON matches Go's `encoding/json` (`62`, not `62.0`).
-- **Capabilities**: cached once per process, published in `status` info.
+Long names are lowercase (`--app-launcher`); the action short form is
+its uppercase first letter after one dash (`-A`), always first;
+modifiers shorten to their first letter and bundle behind it in any
+order (`-Sj`, `-Xjf`). Operands belong to the action. `--` stops
+flag parsing. `--help`/`-h` are built in.
+
+```text
+zerodyne                     run the shell (same as -R/--run)
+zerodyne -A | --app-launcher toggle the application launcher
+zerodyne -L | --lock         lock the session
+zerodyne -P | --power-menu   toggle the power menu
+zerodyne -W | --wallpaper    re-bake the wallpaper colour
+zerodyne -Q | --quit         stop the running shell
+Modifiers: -f/--force (restart shell), -v/--verbose
+```
+
+Control actions talk to the running shell over
+`$XDG_RUNTIME_DIR/zerodyne/zerodyne.sock` (NDJSON: `ping`, `stop`,
+`toggle-launcher`, `toggle-power`, `lock`, `unlock`, `lock-status`,
+`wallpaper-update`). If no shell is running they spawn one detached.
+There are no status/exec bridge commands: the shell hosts the core
+in-process, so nothing needs zerodyne-as-a-service any more
+(the internal `Core::status`/`exec` APIs remain for UI workers).
+
+Suggested Hyprland binds (replace the old `qs ipc call …` ones):
+
+```ini
+bind = SUPER, SPACE, exec, zerodyne -A
+bind = SUPER, L, exec, zerodyne -L
+```
+
+## Build & run
+
+```sh
+cargo build --release          # -> target/release/zerodyne
+./target/release/zerodyne -Rv # verbose logs to stderr
+cargo test  --workspace        # unit + paint smoke tests
+cargo clippy --all-targets -- -D warnings
+python3 scripts/fetch-assets.py  # refresh embedded MDI icons (only referenced names ship)
+```
+
+Fonts/icons are vendored (build never touches the network):
+Rajdhani + JetBrains Mono (plain) under `assets/fonts/`, MDI SVGs
+under `assets/icons/mdi/` generated by `scripts/fetch-assets.py`
+(cache in `assets/icons/mdi-all/`). Icons are the former Nerd Font
+glyphs re-homed to MDI names (see `crates/ui/src/icons.rs`).
+
+## Verified live on this desktop
+
+- Layer surfaces on both monitors (wallpaper Background, bar Top
+  with 32px exclusive zone migrating off fullscreen outputs),
+  resize/configure, pointer/keyboard routing, idle CPU ~0.
+- Name takeover after killing quickshell: Notifications +
+  StatusNotifierWatcher ownership, live BlueZ snapshot, tray items
+  + pixmaps + dbusmenu fetch (Discord/voxtype), session lock +
+  IPC unlock cycle, PAM rejection path.
+- Headless paint smoke test covers every surface with fabricated
+  state (`cargo test -p zerodyne-ui paints_all_surfaces`).
+
+## Known deviations / TODO
+
+- **Tray after shell switch:** apps that registered with a previous
+  watcher do not automatically re-register (inherent SNI behaviour,
+  also true when restarting quickshell). Restart the app once.
+- Notification body markup is tag-stripped to plain text (QML
+  rendered rich text).
+- Panel Escape closes all panels at once (QML: per-panel windows).
+- Tray menu `AboutToShow` is sent on open/submenu-enter, but the
+  tree is fetched once (no per-enter refetch).
+- Cursor shapes are not yet mapped to Wayland cursors (default arrow).
+- Keyboard repeat relies on the compositor (wl_keyboard ≥ v10 repeats).
+- Some files exceed 300 code lines (verbatim ports from `zerodyne`
+  keep their shape; smoke tests inflate `shell/mod.rs`).
