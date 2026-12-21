@@ -341,6 +341,9 @@ impl PointerHandler for Backend {
                 PointerEventKind::Leave { .. } => {
                     rec.pointer_inside = false;
                     rec.pending.push(Event::PointerGone);
+                    if self.cursor_for_viewport == Some(rec.viewport_id) {
+                        self.cursor_for_viewport = None;
+                    }
                 }
                 PointerEventKind::Press { button, .. } => {
                     rec.pending.push(Event::PointerButton {

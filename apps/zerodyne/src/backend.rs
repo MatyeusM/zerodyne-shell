@@ -105,6 +105,11 @@ pub struct Backend {
     pub themed_pointer: Option<ThemedPointer<PointerData>>,
     pub cursor_surface: Option<wl_surface::WlSurface>,
     pub cursor_shown: Option<egui::CursorIcon>,
+    /// Viewport the cursor was last asserted on. The compositor
+    /// resets the cursor shape when the pointer enters a surface,
+    /// so entering a new surface must re-assert even if the icon
+    /// is unchanged (e.g. bar migrated to the second monitor).
+    pub cursor_for_viewport: Option<egui::ViewportId>,
     pub shm: Shm,
     /// Scratch wl_surface backing the GL dummy window surface; kept
     /// alive for the process lifetime (never committed).
@@ -197,6 +202,7 @@ pub fn run_shell(core: Arc<Core>, control_rx: Receiver<ControlCommand>, verbose:
         themed_pointer: None,
         cursor_surface: None,
         cursor_shown: None,
+        cursor_for_viewport: None,
         shm,
         keyboard_surface: None,
         _scratch_surface: scratch_surface,
@@ -624,8 +630,12 @@ impl Backend {
             );
         }
         let cursor_icon = full_output.platform_output.cursor_icon;
-        if self.surfaces[index].pointer_inside && self.cursor_shown != Some(cursor_icon) {
+        if self.surfaces[index].pointer_inside
+            && (self.cursor_for_viewport != Some(viewport_id)
+                || self.cursor_shown != Some(cursor_icon))
+        {
             self.cursor_shown = Some(cursor_icon);
+            self.cursor_for_viewport = Some(viewport_id);
             if self.verbose {
                 eprintln!(
                     "zerodyne: timing cursor {cursor_icon:?} on {:?}",
