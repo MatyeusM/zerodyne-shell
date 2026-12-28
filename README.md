@@ -53,6 +53,14 @@ bind = SUPER, SPACE, exec, zerodyne -A
 bind = SUPER, L, exec, zerodyne -L
 ```
 
+## Development checks
+
+Run `just check` for formatting, file size, Clippy and tests.
+Each Rust file under `apps/` and `crates/` has a 300-line limit,
+excluding blank lines, comments and tests. Split larger modules by
+responsibility and preserve public paths with re-exports.
+Run `python3 scripts/check-file-lines.py` for the size check alone.
+
 ## Build & run
 
 ```sh
@@ -93,5 +101,3 @@ glyphs re-homed to MDI names (see `crates/ui/src/icons.rs`).
   tree is fetched once (no per-enter refetch).
 - Cursor shapes are not yet mapped to Wayland cursors (default arrow).
 - Keyboard repeat relies on the compositor (wl_keyboard ≥ v10 repeats).
-- Some files exceed 300 code lines (verbatim ports from `zerodyne`
-  keep their shape; smoke tests inflate `shell/mod.rs`).
