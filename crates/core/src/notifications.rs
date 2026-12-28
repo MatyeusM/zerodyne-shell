@@ -56,8 +56,31 @@ enum NotificationCommand {
     Close(u32, i32),
 }
 
+#[derive(Default)]
+struct NotificationIds {
+    last: u32,
+    active: std::collections::HashSet<u32>,
+}
+
+impl NotificationIds {
+    fn allocate(&mut self, replaces: u32) -> u32 {
+        if self.active.contains(&replaces) {
+            return replaces;
+        }
+        loop {
+            self.last = self.last.wrapping_add(1).max(1);
+            if self.active.insert(self.last) {
+                return self.last;
+            }
+        }
+    }
+}
+
+type Registry = Arc<Mutex<NotificationIds>>;
+
 /// App-side handle: asks the server thread to emit signals.
 pub struct NotificationHandle {
+    ids: Registry,
     tx: Sender<NotificationCommand>,
 }
 
@@ -71,17 +94,25 @@ impl NotificationHandle {
     /// `reason`: 1 expired, 2 dismissed by user, 3 closed by call,
     /// 4 undefined (freedesktop spec values).
     pub fn close(&self, id: u32, reason: i32) {
-        let _ = self.tx.send(NotificationCommand::Close(id, reason));
+        if self.ids.lock().unwrap().active.remove(&id) {
+            let _ = self.tx.send(NotificationCommand::Close(id, reason));
+        }
     }
 }
 
 pub fn spawn_server(tx: Sender<NotificationEvent>) -> NotificationHandle {
     let (cmd_tx, cmd_rx) = channel();
-    std::thread::spawn(move || server_loop(tx, cmd_rx));
-    NotificationHandle { tx: cmd_tx }
+    let ids = Registry::default();
+    let server_ids = ids.clone();
+    std::thread::spawn(move || server_loop(tx, cmd_rx, server_ids));
+    NotificationHandle { tx: cmd_tx, ids }
 }
 
-fn server_loop(events: Sender<NotificationEvent>, cmds: Receiver<NotificationCommand>) {
+fn server_loop(
+    events: Sender<NotificationEvent>,
+    cmds: Receiver<NotificationCommand>,
+    ids: Registry,
+) {
     loop {
         let conn = match Connection::new_session() {
             Ok(conn) => conn,
@@ -94,7 +125,7 @@ fn server_loop(events: Sender<NotificationEvent>, cmds: Receiver<NotificationCom
         if !acquire_name(&conn, &cmds) {
             continue;
         }
-        install_dispatcher(&conn, events.clone());
+        install_dispatcher(&conn, events.clone(), ids.clone());
         // Serve until the connection breaks.
         loop {
             drain_commands(&cmds, Some(&conn));
@@ -125,7 +156,7 @@ fn drain_commands(cmds: &Receiver<NotificationCommand>, conn: Option<&Connection
                     &INTERFACE.into(),
                     &"NotificationClosed".into(),
                 )
-                .append2(id, reason);
+                .append2(id, reason as u32);
                 let _ = conn.send(msg);
             }
         }
@@ -148,17 +179,16 @@ fn acquire_name(conn: &Connection, cmds: &Receiver<NotificationCommand>) -> bool
     }
 }
 
-fn install_dispatcher(conn: &Connection, events: Sender<NotificationEvent>) {
+fn install_dispatcher(conn: &Connection, events: Sender<NotificationEvent>, ids: Registry) {
     let mut rule = MatchRule::new();
     rule.msg_type = Some(MessageType::MethodCall);
     rule.path = Some(OBJECT_PATH.into());
     rule.interface = Some(INTERFACE.into());
     let _ = conn.add_match_no_cb(&rule.match_str());
-    let next_id = Arc::new(Mutex::new(1u32));
     conn.start_receive(
         rule,
         Box::new(move |msg: dbus::Message, conn: &Connection| {
-            handle_call(&msg, conn, &events, &next_id);
+            handle_call(&msg, conn, &events, &ids);
             true
         }),
     );
@@ -168,11 +198,11 @@ fn handle_call(
     msg: &dbus::Message,
     conn: &Connection,
     events: &Sender<NotificationEvent>,
-    next_id: &Arc<Mutex<u32>>,
+    ids: &Registry,
 ) {
     let member = msg.member().map(|m| m.to_string());
     match member.as_deref() {
-        Some("Notify") => match parse_notify(msg, next_id) {
+        Some("Notify") => match parse_notify(msg, ids) {
             Some(data) => {
                 let id = data.id;
                 let _ = events.send(NotificationEvent::Notify(data));
@@ -192,14 +222,16 @@ fn handle_call(
         }
         Some("CloseNotification") => {
             let mut iter = dbus::arg::Iter::new(msg);
-            if let Some(id) = iter.get::<u32>() {
+            if let Some(id) = iter.get::<u32>()
+                && ids.lock().unwrap().active.remove(&id)
+            {
                 let _ = events.send(NotificationEvent::Closed(id));
                 let signal = dbus::Message::signal(
                     &OBJECT_PATH.into(),
                     &INTERFACE.into(),
                     &"NotificationClosed".into(),
                 )
-                .append2(id, 3i32);
+                .append2(id, 3u32);
                 let _ = conn.send(signal);
             }
             let _ = conn.send(msg.method_return());
@@ -229,7 +261,7 @@ fn error_reply(msg: &dbus::Message, name: &str) -> dbus::Message {
     msg.error(&name.into(), &description)
 }
 
-fn parse_notify(msg: &dbus::Message, next_id: &Arc<Mutex<u32>>) -> Option<NotificationData> {
+fn parse_notify(msg: &dbus::Message, ids: &Registry) -> Option<NotificationData> {
     // Generic refarg parsing + casts: typed Iter::get on this reply
     // shape proved unreliable for the u32 slot (libnotify sends the
     // textbook (susssas{sv}i) signature, verified by probing).
@@ -302,14 +334,7 @@ fn parse_notify(msg: &dbus::Message, next_id: &Arc<Mutex<u32>>) -> Option<Notifi
         .unwrap_or(1)
         .min(2);
 
-    let id = if replaces_id != 0 {
-        replaces_id
-    } else {
-        let mut guard = next_id.lock().unwrap();
-        let id = *guard;
-        *guard = guard.wrapping_add(1).max(1);
-        id
-    };
+    let id = ids.lock().unwrap().allocate(replaces_id);
 
     Some(NotificationData {
         id,
@@ -325,6 +350,18 @@ fn parse_notify(msg: &dbus::Message, next_id: &Arc<Mutex<u32>>) -> Option<Notifi
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn replacement_requires_a_live_id_and_wrap_skips_active_ids() {
+        let mut ids = NotificationIds::default();
+        assert_eq!(ids.allocate(2), 1);
+        assert_eq!(ids.allocate(1), 1);
+        assert_eq!(ids.allocate(0), 2);
+        ids.last = u32::MAX;
+        assert_eq!(ids.allocate(0), 3);
+        ids.active.remove(&1);
+        assert_eq!(ids.allocate(1), 4);
+    }
 
     #[test]
     fn default_action_detection() {

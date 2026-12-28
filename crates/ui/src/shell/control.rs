@@ -71,35 +71,53 @@ impl ShellApp {
         self.open_power = !self.open_power;
     }
 
-    /// Begin locking. Returns the QML IPC strings: "ok" when the lock
-    /// engaged, "already-locked" when it was already active.
-    pub fn lock(&mut self) -> String {
-        if self.locked {
-            return "already-locked".to_string();
-        }
-        self.reset_lock_auth();
-        self.locked = true;
-        let _ = self.shell_events.send(ShellEvent::LockRequested);
-        self.generation += 1;
-        "ok".to_string()
+    pub fn lock_state(&self) -> LockState {
+        self.lock_state
     }
 
-    /// Unauthenticated unlock hatch (IPC/TTY recovery, as in QML).
-    pub fn unlock(&mut self) {
-        if !self.locked {
+    /// Request surfaces immediately. Only Wayland can confirm the lock.
+    pub fn lock(&mut self) -> Result<(), String> {
+        if self.lock_state != LockState::Unlocked {
+            return Err("lock already active".into());
+        }
+        self.shell_events
+            .send(ShellEvent::LockRequested)
+            .map_err(|_| "lock backend unavailable".to_string())?;
+        self.reset_lock_auth();
+        self.lock_epoch = self.lock_epoch.wrapping_add(1);
+        self.lock_state = LockState::Locking;
+        self.generation += 1;
+        Ok(())
+    }
+
+    pub fn lock_confirmed(&mut self) {
+        if self.lock_state == LockState::Locking {
+            self.lock_state = LockState::Locked;
+            self.generation += 1;
+        }
+    }
+
+    pub fn lock_ended(&mut self) {
+        self.lock_state = LockState::Unlocked;
+        self.reset_lock_auth();
+        self.generation += 1;
+    }
+
+    pub(super) fn apply_pam(&mut self, epoch: u64, result: Result<(), String>) {
+        if epoch != self.lock_epoch
+            || self.lock_state != LockState::Locked
+            || !self.lock_authenticating
+        {
             return;
         }
-        self.locked = false;
-        self.reset_lock_auth();
-        let _ = self.shell_events.send(ShellEvent::UnlockRequested);
-        self.generation += 1;
-    }
-
-    /// PAM success path: unlock and tell the backend to release the
-    /// session lock protocol object.
-    pub(crate) fn finish_unlock(&mut self) {
-        self.locked = false;
-        self.reset_lock_auth();
+        if let Err(error) = result {
+            eprintln!("zerodyne: lock pam: {error}");
+            self.lock_authenticating = false;
+            self.lock_attempts += 1;
+            self.lock_failure = Some(format!("Authentication failed ({})", self.lock_attempts));
+            return;
+        }
+        // Keep requesting surfaces until the backend sends unlock_and_destroy.
         let _ = self.shell_events.send(ShellEvent::UnlockRequested);
     }
 
@@ -108,14 +126,6 @@ impl ShellApp {
         self.lock_authenticating = false;
         self.lock_failure = None;
         self.lock_attempts = 0;
-    }
-
-    pub fn lock_status(&self) -> String {
-        if self.locked {
-            "locked".to_string()
-        } else {
-            "unlocked".to_string()
-        }
     }
 
     /// Re-run the wallpaper colour bake (QML `wallpaper update`).
@@ -139,5 +149,53 @@ impl ShellApp {
             SurfaceKind::LockMain => panels::lock::paint(self, ui, ui.max_rect(), true),
             SurfaceKind::LockDark => panels::lock::paint(self, ui, ui.max_rect(), false),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lock_surfaces_survive_until_backend_release_and_old_pam_is_ignored() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let mut app = ShellApp::new(Arc::new(Core::new()), Tokens::shell(true), tx);
+        let outputs = [OutputSnap {
+            name: "test".into(),
+            logical_size: (0, 0),
+            scale: 1,
+        }];
+        let has_main = |app: &ShellApp| {
+            app.desired_surfaces(&outputs)
+                .iter()
+                .any(|s| s.kind == SurfaceKind::LockMain)
+        };
+        app.lock().unwrap();
+        assert_eq!(rx.try_recv(), Ok(ShellEvent::LockRequested));
+        assert_eq!(app.lock_state(), LockState::Locking);
+        assert!(has_main(&app));
+        assert!(app.lock().is_err());
+        app.lock_ended();
+        assert!(!has_main(&app));
+        app.lock().unwrap();
+        app.lock_confirmed();
+        let old = app.lock_epoch;
+        app.lock_authenticating = true;
+        app.lock_ended();
+        app.lock().unwrap();
+        app.lock_confirmed();
+        assert_eq!(rx.try_iter().count(), 2);
+        app.lock_authenticating = true;
+        app.apply_pam(old, Ok(()));
+        app.apply_pam(old, Err("stale".into()));
+        assert!(app.lock_authenticating && rx.try_recv().is_err());
+        app.apply_pam(app.lock_epoch, Err("rejected".into()));
+        assert!(!app.lock_authenticating && rx.try_recv().is_err());
+        app.lock_authenticating = true;
+        app.apply_pam(app.lock_epoch, Ok(()));
+        assert_eq!(rx.try_recv(), Ok(ShellEvent::UnlockRequested));
+        assert!(has_main(&app));
+        app.lock_ended();
+        assert!(!has_main(&app));
     }
 }

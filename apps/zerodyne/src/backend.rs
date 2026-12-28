@@ -35,7 +35,9 @@ use wayland_client::protocol::{wl_keyboard, wl_output, wl_pointer, wl_surface};
 use wayland_client::{Connection, Proxy, QueueHandle};
 use zerodyne_core::Core;
 use zerodyne_ui::fonts;
-use zerodyne_ui::shell::{DesiredSurface, OutputSnap, ShellApp, ShellEvent, SurfaceKind};
+use zerodyne_ui::shell::{
+    DesiredSurface, LockState, OutputSnap, ShellApp, ShellEvent, SurfaceKind,
+};
 use zerodyne_ui::theme::Tokens;
 
 use crate::egl::{EglWindow, Gl};
@@ -96,6 +98,7 @@ pub struct Backend {
     pub compositor: CompositorState,
     pub layer_shell: Option<LayerShell>,
     pub session_lock_state: SessionLockState,
+    lock_reply: Option<crate::host::Reply>,
     pub session_lock: Option<SessionLock>,
     pub registry_state: RegistryState,
     pub seat_state: SeatState,
@@ -194,6 +197,7 @@ pub fn run_shell(core: Arc<Core>, control_rx: Receiver<ControlCommand>, verbose:
         layer_shell,
         session_lock_state,
         session_lock: None,
+        lock_reply: None,
         registry_state: RegistryState::new(&globals),
         seat_state: SeatState::new(&globals, &qh),
         output_state: OutputState::new(&globals, &qh),
@@ -219,7 +223,7 @@ pub fn run_shell(core: Arc<Core>, control_rx: Receiver<ControlCommand>, verbose:
         verbose,
         exit: false,
     };
-    backend.refresh_outputs();
+    backend.refresh_outputs(None);
     backend.main_loop(&mut event_queue, &qh)
 }
 

@@ -105,7 +105,7 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
         );
         if resp.clicked() && !busy {
             if entry.action.is_empty() {
-                // LOCK: go through ShellApp::lock (sets `locked` +
+                // LOCK: go through ShellApp::lock (requests surfaces +
                 // sends LockRequested). Sending the event alone
                 // locks the compositor with no lock surfaces
                 // desired — Hyprland's fail-safe then crashes the
@@ -180,7 +180,10 @@ mod tests {
             },
         );
         out.textures_delta.clear();
-        assert!(!app.locked, "paint without click must not lock");
+        assert!(
+            app.lock_state() == crate::shell::LockState::Unlocked,
+            "paint without click must not lock"
+        );
 
         let button = |pressed: bool| egui::Event::PointerButton {
             pos: lock_center,
@@ -205,7 +208,7 @@ mod tests {
             );
             out.textures_delta.clear();
         }
-        assert!(app.locked, "LOCK click must set locked state");
+        assert_eq!(app.lock_state(), crate::shell::LockState::Locking);
         assert!(!app.open_power, "LOCK click must close the power panel");
     }
 }

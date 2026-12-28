@@ -7,7 +7,7 @@ impl Backend {
         let generation = self.app.generation;
         let animating = self.app.has_active_animation();
         for index in 0..self.surfaces.len() {
-            if self.app.locked
+            if self.app.lock_state() != LockState::Unlocked
                 && !matches!(
                     self.surfaces[index].kind,
                     SurfaceKind::LockMain | SurfaceKind::LockDark

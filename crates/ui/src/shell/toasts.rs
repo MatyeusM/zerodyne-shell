@@ -29,6 +29,7 @@ struct CardLayout {
 
 pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
     app.toasts_rects.clear();
+    app.notif_hovered = None;
     if app.notifications.is_empty() {
         return;
     }

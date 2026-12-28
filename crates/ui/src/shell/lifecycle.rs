@@ -17,7 +17,8 @@ impl ShellApp {
             core,
             shell_events,
             launcher_open: false,
-            locked: false,
+            lock_state: LockState::Unlocked,
+            lock_epoch: 0,
             lock_password: String::new(),
             lock_authenticating: false,
             lock_failure: None,
@@ -261,13 +262,13 @@ impl ShellApp {
                 output: active,
             });
         }
-        if self.locked {
+        if self.lock_state != LockState::Unlocked {
             // Main output = first with strictly-largest pixel area.
             let mut main_name: Option<String> = None;
             let mut main_area = 0u64;
             for output in outputs {
                 let area = output.logical_size.0 as u64 * output.logical_size.1 as u64;
-                if area > main_area {
+                if main_name.is_none() || area > main_area {
                     main_area = area;
                     main_name = Some(output.name.clone());
                 }

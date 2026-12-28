@@ -49,20 +49,7 @@ impl ShellApp {
             match event {
                 WorkerEvent::Status { source, result } => self.apply_status(source, result),
                 WorkerEvent::Exec { tag, result } => self.apply_exec(tag, result),
-                WorkerEvent::PamDone { result } => match result {
-                    Ok(()) => {
-                        eprintln!("zerodyne: lock pam: success");
-                        self.finish_unlock();
-                    }
-                    Err(error) => {
-                        // pam_strerror + code only (never the password).
-                        eprintln!("zerodyne: lock pam: {error}");
-                        self.lock_authenticating = false;
-                        self.lock_attempts += 1;
-                        self.lock_failure =
-                            Some(format!("Authentication failed ({})", self.lock_attempts));
-                    }
-                },
+                WorkerEvent::PamDone { epoch, result } => self.apply_pam(epoch, result),
             }
         }
         if applied {

@@ -40,11 +40,17 @@ Modifiers: -f/--force (restart shell), -v/--verbose
 
 Control actions talk to the running shell over
 `$XDG_RUNTIME_DIR/zerodyne/zerodyne.sock` (NDJSON: `ping`, `stop`,
-`toggle-launcher`, `toggle-power`, `lock`, `unlock`, `lock-status`,
+`toggle-launcher`, `toggle-power`, `lock`, `lock-status`,
 `wallpaper-update`). If no shell is running they spawn one detached.
 There are no status/exec bridge commands: the shell hosts the core
 in-process, so nothing needs zerodyne-as-a-service any more
 (the internal `Core::status`/`exec` APIs remain for UI workers).
+
+Lock status progresses from `unlocked` through `locking` to `locked`.
+The lock command waits for compositor confirmation. A timeout leaves the
+outcome uncertain. Check status before assuming the desktop is protected.
+Only PAM authentication releases the lock from the shell. Quit and forced
+restart are refused while locking or locked.
 
 Suggested Hyprland binds (replace the old `qs ipc call …` ones):
 
@@ -84,8 +90,7 @@ glyphs re-homed to MDI names (see `crates/ui/src/icons.rs`).
   resize/configure, pointer/keyboard routing, idle CPU ~0.
 - Name takeover after killing quickshell: Notifications +
   StatusNotifierWatcher ownership, live BlueZ snapshot, tray items
-  + pixmaps + dbusmenu fetch (Discord/voxtype), session lock +
-  IPC unlock cycle, PAM rejection path.
+  + pixmaps + dbusmenu fetch (Discord/voxtype), PAM rejection path.
 - Headless paint smoke test covers every surface with fabricated
   state (`cargo test -p zerodyne-ui paints_all_surfaces`).
 
@@ -101,3 +106,15 @@ glyphs re-homed to MDI names (see `crates/ui/src/icons.rs`).
   tree is fetched once (no per-enter refetch).
 - Cursor shapes are not yet mapped to Wayland cursors (default arrow).
 - Keyboard repeat relies on the compositor (wl_keyboard ≥ v10 repeats).
+
+## Checking authentication without locking
+
+From a terminal in your desktop session run
+`cargo run -p zerodyne-core --example check_pam`. This uses a hidden
+local password prompt and the same PAM worker logic as the lock screen.
+It never requests a Wayland lock. A failed attempt can count toward the
+system login failure limit. Stop on failure and check the PAM logs.
+
+Launch the shell from the normal desktop session. If the shell inherits
+`NoNewPrivs: 1`, it refuses to take a session lock because the local
+password helper may be unable to read authentication data.

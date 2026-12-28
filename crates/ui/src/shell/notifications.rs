@@ -1,8 +1,5 @@
-//! Notification store (`Notifications.qml` semantics): snapshots
-//! keyed by id (replacement drops the old row), lifetimes by
-//! urgency (critical = sticky, sender timeout clamped to 30s,
-//! else Low 5s / Normal 8s), hover pauses expiry. There is no
-//! history panel in the QML shell — toasts only (`toasts.rs`).
+//! Replacement keeps the sender's active ID. Explicit timeouts win,
+//! including zero for persistence. Hover pauses the expiration timer.
 
 use std::time::Instant;
 
@@ -20,15 +17,17 @@ pub struct StoredNotification {
     pub expire_timeout_ms: i32,
     pub has_default: bool,
     /// Fraction of lifetime remaining (1.0 at birth).
-    pub remaining: f32,
+    pub remaining: f64,
     pub born: Instant,
 }
 
 impl StoredNotification {
     fn lifetime_ms(&self) -> i64 {
+        if self.expire_timeout_ms >= 0 {
+            return i64::from(self.expire_timeout_ms);
+        }
         match self.urgency {
             2 => 0, // critical: sticky, never expires
-            _ if self.expire_timeout_ms > 0 => self.expire_timeout_ms.min(30_000) as i64,
             0 => 5_000,
             _ => 8_000,
         }
@@ -38,7 +37,7 @@ impl StoredNotification {
 impl ShellApp {
     pub(crate) fn logic_notifications(&mut self) {
         let now = Instant::now();
-        let dt = now.duration_since(self.last_logic_at);
+        let previous = self.last_logic_at;
         self.last_logic_at = now;
         let mut changed = false;
 
@@ -56,7 +55,8 @@ impl ShellApp {
         for notif in &mut self.notifications {
             let lifetime = notif.lifetime_ms();
             if lifetime > 0 && self.notif_hovered != Some(notif.id) {
-                notif.remaining -= dt.as_secs_f32() / (lifetime as f32 / 1000.0);
+                let dt = now.duration_since(previous.max(notif.born));
+                notif.remaining -= dt.as_secs_f64() / (lifetime as f64 / 1000.0);
                 if notif.remaining <= 0.0 {
                     expired.push(notif.id);
                 }
@@ -189,7 +189,7 @@ mod tests {
     }
 
     #[test]
-    fn lifetimes_match_qml() {
+    fn sender_timeouts_override_urgency_defaults() {
         let mk = |urgency: u8, expire: i32| StoredNotification {
             id: 1,
             app: String::new(),
@@ -201,10 +201,13 @@ mod tests {
             remaining: 1.0,
             born: Instant::now(),
         };
-        assert_eq!(mk(2, 5000).lifetime_ms(), 0);
-        assert_eq!(mk(1, 0).lifetime_ms(), 8000);
-        assert_eq!(mk(0, 0).lifetime_ms(), 5000);
-        assert_eq!(mk(1, 60_000).lifetime_ms(), 30_000);
+        assert_eq!(mk(0, -1).lifetime_ms(), 5000);
+        assert_eq!(mk(1, -1).lifetime_ms(), 8000);
+        assert_eq!(mk(2, -1).lifetime_ms(), 0);
+        assert_eq!(mk(2, 5000).lifetime_ms(), 5000);
+        assert_eq!(mk(1, 0).lifetime_ms(), 0);
+        assert_eq!(mk(0, 0).lifetime_ms(), 0);
+        assert_eq!(mk(1, 60_000).lifetime_ms(), 60_000);
         assert_eq!(mk(1, 3000).lifetime_ms(), 3000);
     }
 }

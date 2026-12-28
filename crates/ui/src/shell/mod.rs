@@ -34,6 +34,13 @@ use zerodyne_core::hyprland::{ClientInfo, HyprEvent, MonitorInfo, WorkspaceInfo}
 use crate::icons::IconCache;
 use crate::theme::Tokens;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LockState {
+    Unlocked,
+    Locking,
+    Locked,
+}
+
 /// Events the app sends back to the host backend (things only the
 /// backend can do: session lock today, more later).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -187,7 +194,8 @@ pub struct ShellApp {
     pub launcher_open: bool,
 
     // Session lock state (shared across all lock surfaces).
-    pub locked: bool,
+    pub(crate) lock_state: LockState,
+    lock_epoch: u64,
     pub lock_password: String,
     pub lock_authenticating: bool,
     pub lock_failure: Option<String>,
@@ -578,7 +586,7 @@ mod smoke_tests {
         });
         app.calendar_open = true;
         app.launcher_open = true;
-        app.locked = true;
+        app.lock_state = LockState::Locked;
         app.perf_tooltip = true;
 
         let ctx = egui::Context::default();

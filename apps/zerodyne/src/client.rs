@@ -44,11 +44,7 @@ pub fn quit() -> Result<(), String> {
     if !alive() {
         return Err("shell is not running".to_string());
     }
-    let _ = query(Request {
-        op: "stop".to_string(),
-        target: None,
-        args: vec![],
-    });
+    control("stop")?;
     // Wait briefly for the process to exit and clean up.
     for _ in 0..30 {
         if !alive() {

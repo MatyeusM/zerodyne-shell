@@ -97,7 +97,7 @@ impl OutputHandler for Backend {
         _qh: &QueueHandle<Self>,
         _output: wl_output::WlOutput,
     ) {
-        self.refresh_outputs();
+        self.refresh_outputs(None);
     }
 
     fn update_output(
@@ -106,16 +106,17 @@ impl OutputHandler for Backend {
         _qh: &QueueHandle<Self>,
         _output: wl_output::WlOutput,
     ) {
-        self.refresh_outputs();
+        self.refresh_outputs(None);
     }
 
     fn output_destroyed(
         &mut self,
         _conn: &Connection,
         _qh: &QueueHandle<Self>,
-        _output: wl_output::WlOutput,
+        output: wl_output::WlOutput,
     ) {
-        self.refresh_outputs();
+        // SCTK removes this output only after returning from the callback.
+        self.refresh_outputs(Some(&output));
     }
 }
 
@@ -237,18 +238,23 @@ impl LayerShellHandler for Backend {
 impl SessionLockHandler for Backend {
     fn locked(&mut self, _conn: &Connection, _qh: &QueueHandle<Self>, session_lock: SessionLock) {
         self.session_lock = Some(session_lock);
+        self.app.lock_confirmed();
+        if let Some(reply) = self.lock_reply.take() {
+            let _ = reply.send(Ok("ok".into()));
+        }
         for rec in &mut self.surfaces {
             rec.dirty = true;
         }
     }
 
-    fn finished(
-        &mut self,
-        _conn: &Connection,
-        _qh: &QueueHandle<Self>,
-        _session_lock: SessionLock,
-    ) {
+    fn finished(&mut self, _conn: &Connection, _qh: &QueueHandle<Self>, session_lock: SessionLock) {
+        // A compositor may finish an already confirmed lock. SCTK
+        // requires unlock_and_destroy in that case, destroy otherwise.
+        if session_lock.is_locked() {
+            session_lock.unlock();
+        }
         self.session_lock = None;
+        self.lock_failed("compositor ended session lock".into());
     }
 
     fn configure(

@@ -142,7 +142,7 @@ fn field_rect(screen: Rect, header_top: f32) -> Rect {
 /// the field (fill + dots) appears only once typing has begun,
 /// matching QML's opacity rule.
 fn paint_field(app: &mut ShellApp, ui: &mut Ui, rect: Rect, main: bool) {
-    if !app.lock_authenticating {
+    if app.lock_state() == crate::shell::LockState::Locked && !app.lock_authenticating {
         let events = ui.input(|input| input.events.clone());
         let mut enter = false;
         for event in &events {
@@ -218,14 +218,10 @@ fn submit(app: &mut ShellApp) {
         return;
     }
     let password = std::mem::take(&mut app.lock_password);
-    eprintln!(
-        "zerodyne: lock submit user={} len={}",
-        zerodyne_core::pam::current_user(),
-        password.len()
-    );
     app.lock_authenticating = true;
     app.lock_failure = None;
     spawn_pam(
+        app.lock_epoch,
         app.worker_tx.clone(),
         zerodyne_core::pam::current_user(),
         password,

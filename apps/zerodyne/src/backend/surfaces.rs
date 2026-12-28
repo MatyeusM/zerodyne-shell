@@ -1,10 +1,11 @@
 use super::*;
 
 impl Backend {
-    pub fn refresh_outputs(&mut self) {
+    pub fn refresh_outputs(&mut self, removed: Option<&wl_output::WlOutput>) {
         self.outputs = self
             .output_state
             .outputs()
+            .filter(|output| Some(output) != removed)
             .filter_map(|output| {
                 let info = self.output_state.info(&output)?;
                 let name = info
@@ -30,8 +31,12 @@ impl Backend {
     }
 
     pub(super) fn wl_output_for(&self, name: &str) -> Option<wl_output::WlOutput> {
-        let index = self.outputs.iter().position(|o| o.name == name)?;
-        self.output_state.outputs().nth(index)
+        // The snapshot omits outputs that have not received metadata.
+        self.output_state.outputs().find(|output| {
+            self.output_state.info(output).is_some_and(|info| {
+                info.name.unwrap_or_else(|| format!("output-{}", info.id)) == name
+            })
+        })
     }
 
     pub(super) fn reconcile(&mut self, qh: &QueueHandle<Self>) {
@@ -39,7 +44,18 @@ impl Backend {
         let desired = self.app.desired_surfaces(&outputs);
         let mut index = 0;
         while index < self.surfaces.len() {
-            let rec = &self.surfaces[index];
+            let rec = &mut self.surfaces[index];
+            // Keep the same protocol surface when the main monitor changes.
+            if matches!(rec.kind, SurfaceKind::LockMain | SurfaceKind::LockDark)
+                && let Some(want) = desired.iter().find(|d| {
+                    d.output == rec.output
+                        && matches!(d.kind, SurfaceKind::LockMain | SurfaceKind::LockDark)
+                })
+                && rec.kind != want.kind
+            {
+                rec.kind = want.kind;
+                rec.dirty = true;
+            }
             let keep = !rec.closed
                 && desired
                     .iter()
@@ -80,16 +96,15 @@ impl Backend {
             return; // lock surfaces are created once the lock engages
         }
         let wl_output = self.wl_output_for(&want.output);
+        let Some(wl_output) = wl_output.as_ref() else {
+            return;
+        };
         let wl_surface = self.compositor.create_surface(qh);
         let viewport_id =
             ViewportId::from_hash_of(("zerodyne-surface", want.kind, want.output.as_str()));
         let role = if is_lock {
             let session_lock = self.session_lock.as_ref().expect("checked above");
-            SurfaceRole::Lock(session_lock.create_lock_surface(
-                wl_surface.clone(),
-                wl_output.as_ref().expect("lock needs an output"),
-                qh,
-            ))
+            SurfaceRole::Lock(session_lock.create_lock_surface(wl_surface.clone(), wl_output, qh))
         } else {
             let Some(layer_shell) = self.layer_shell.as_ref() else {
                 eprintln!("zerodyne: layer shell vanished");
@@ -100,7 +115,7 @@ impl Backend {
                 wl_surface.clone(),
                 layer_for(want.kind),
                 Some(namespace_for(want.kind)),
-                wl_output.as_ref(),
+                Some(wl_output),
             );
             configure_layer(want.kind, &layer);
             SurfaceRole::Layer(layer)

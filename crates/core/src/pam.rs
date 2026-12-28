@@ -1,7 +1,7 @@
 //! In-process PAM authentication for the session lock.
 //!
 //! Talks to libpam directly (`pam_start` / `pam_authenticate` /
-//! `pam_acct_mgmt` / `pam_end`) with the `system-local-login` stack,
+//! `pam_end`) with the `system-local-login` stack,
 //! mirroring the QML shell's `PamContext`. The password is supplied
 //! through a converse callback from a caller-owned buffer: it never
 //! appears in argv, logs, or error messages, and response strings are
@@ -169,6 +169,35 @@ pub fn current_user() -> String {
     String::new()
 }
 
+/// Check the calling thread before creating a Wayland session lock.
+/// The PAM worker inherits no_new_privs. Under that restriction the
+/// setuid unix_chkpwd helper cannot read the local password database.
+pub fn check_lock_environment() -> Result<(), String> {
+    // SAFETY: this read-only prctl takes four unused zero arguments.
+    let restriction = unsafe {
+        libc::prctl(
+            libc::PR_GET_NO_NEW_PRIVS,
+            0_usize,
+            0_usize,
+            0_usize,
+            0_usize,
+        )
+    };
+    check_privilege_mode(restriction)?;
+    if !configured() || current_user().is_empty() {
+        return Err("PAM configuration or login name unavailable".into());
+    }
+    Ok(())
+}
+
+fn check_privilege_mode(mode: c_int) -> Result<(), String> {
+    match mode {
+        0 => Ok(()),
+        1 => Err("refusing to lock: NoNewPrivs prevents PAM password verification. Start Zerodyne from the desktop session".into()),
+        _ => Err("refusing to lock: cannot determine NoNewPrivs status".into()),
+    }
+}
+
 /// Whether `/etc/pam.d/system-local-login` exists (the QML shell
 /// treated a missing/unreadable stack file as "not configured").
 pub fn configured() -> bool {
@@ -178,6 +207,13 @@ pub fn configured() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn refuses_restricted_or_unknown_privilege_mode() {
+        assert!(check_privilege_mode(0).is_ok());
+        assert!(check_privilege_mode(1).unwrap_err().contains("NoNewPrivs"));
+        assert!(check_privilege_mode(-1).is_err());
+    }
 
     #[test]
     fn configured_matches_system_file_presence() {

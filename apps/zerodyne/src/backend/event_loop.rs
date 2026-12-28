@@ -21,7 +21,10 @@ impl Backend {
                 iterations = 0;
                 renders = 0;
             }
-            if EXIT_REQUESTED.load(Ordering::Relaxed) || self.exit {
+            if (EXIT_REQUESTED.swap(false, Ordering::Relaxed)
+                && self.app.lock_state() == LockState::Unlocked)
+                || self.exit
+            {
                 break;
             }
             self.drain_control();
@@ -105,6 +108,8 @@ impl Backend {
                 ShellEvent::UnlockRequested => {
                     if let Some(lock) = self.session_lock.take() {
                         lock.unlock();
+                        let _ = self.conn.flush();
+                        self.app.lock_ended();
                     }
                 }
             }
@@ -115,20 +120,40 @@ impl Backend {
         if self.session_lock.is_some() {
             return;
         }
+        if let Err(error) = zerodyne_core::pam::check_lock_environment() {
+            self.lock_failed(error);
+            return;
+        }
+        if self.outputs.is_empty() {
+            self.lock_failed("no outputs available".into());
+            return;
+        }
         match self.session_lock_state.lock(qh) {
             Ok(lock) => self.session_lock = Some(lock),
-            Err(error) => {
-                eprintln!(
-                    "zerodyne: session lock failed (ext-session-lock unavailable?): {error:?}"
-                );
-            }
+            Err(error) => self.lock_failed(format!("session lock unavailable: {error:?}")),
+        }
+    }
+
+    pub(super) fn lock_failed(&mut self, error: String) {
+        eprintln!("zerodyne: {error}");
+        self.app.lock_ended();
+        if let Some(reply) = self.lock_reply.take() {
+            let _ = reply.send(Err(error));
         }
     }
 
     fn drain_control(&mut self) {
         while let Ok(command) = self.control_rx.try_recv() {
             match command {
-                ControlCommand::Quit => self.exit = true,
+                ControlCommand::Quit(reply) => {
+                    if self.app.lock_state() != LockState::Unlocked {
+                        let _ = reply.send(Err("cannot quit during session lock".into()));
+                    } else {
+                        self.exit = true;
+                        let _ = reply.send(Ok("stopping".into()));
+                        break;
+                    }
+                }
                 ControlCommand::ToggleLauncher => {
                     let at = Instant::now();
                     self.app.toggle_launcher();
@@ -146,12 +171,27 @@ impl Backend {
                     };
                 }
                 ControlCommand::TogglePower => self.app.toggle_power(),
-                ControlCommand::Lock(reply) => {
-                    let _ = reply.send(self.app.lock());
-                }
-                ControlCommand::Unlock => self.app.unlock(),
+                ControlCommand::Lock(reply) => match self.app.lock_state() {
+                    LockState::Locked => {
+                        let _ = reply.send(Ok("already-locked".into()));
+                    }
+                    LockState::Locking => {
+                        let _ = reply.send(Err("lock pending".into()));
+                    }
+                    LockState::Unlocked => match self.app.lock() {
+                        Ok(()) => self.lock_reply = Some(reply),
+                        Err(error) => {
+                            let _ = reply.send(Err(error));
+                        }
+                    },
+                },
                 ControlCommand::LockStatus(reply) => {
-                    let _ = reply.send(self.app.lock_status());
+                    let status = match self.app.lock_state() {
+                        LockState::Unlocked => "unlocked",
+                        LockState::Locking => "locking",
+                        LockState::Locked => "locked",
+                    };
+                    let _ = reply.send(Ok(status.into()));
                 }
                 ControlCommand::WallpaperUpdate => self.app.request_wallpaper_rebake(),
             }

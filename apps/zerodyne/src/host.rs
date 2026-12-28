@@ -4,7 +4,7 @@
 //! interactions are shared between the IPC thread and UI workers.
 //!
 //! IPC ops: `ping`, `stop` plus shell controls `toggle-launcher`,
-//! `toggle-power`, `lock`, `unlock`, `lock-status`,
+//! `toggle-power`, `lock`, `lock-status`,
 //! `wallpaper-update` — dispatched to the backend loop over a
 //! channel; oneshot replies carry the QML-parity strings
 //! (`ok` / `already-locked` / `locked` / `unlocked`).
@@ -22,13 +22,14 @@ use zerodyne_core::ipc::{Request, Response, read_request, write_response};
 
 use crate::client;
 
+pub type Reply = Sender<Result<String, String>>;
+
 pub enum ControlCommand {
-    Quit,
+    Quit(Reply),
     ToggleLauncher,
     TogglePower,
-    Lock(Sender<String>),
-    Unlock,
-    LockStatus(Sender<String>),
+    Lock(Reply),
+    LockStatus(Reply),
     WallpaperUpdate,
 }
 
@@ -48,6 +49,15 @@ pub fn run(force: bool, verbose: bool) -> i32 {
         }
     }
 
+    // Keep the inode in place across restarts. Only its owner may
+    // remove the stale socket or clean up the pidfile.
+    let _instance = match acquire_instance(&zerodyne_core::paths::dir()) {
+        Ok(file) => file,
+        Err(error) => {
+            eprintln!("zerodyne: cannot claim shell instance: {error}");
+            return 1;
+        }
+    };
     let core = Arc::new(Core::new());
     core.start_background();
     let (control_tx, control_rx) = channel::<ControlCommand>();
@@ -167,10 +177,7 @@ fn handle_conn(
 fn dispatch(_core: &Core, control_tx: &Sender<ControlCommand>, req: &Request) -> Response {
     match req.op.as_str() {
         "ping" => Response::ok(json!({"pong": true})),
-        "stop" => {
-            let _ = control_tx.send(ControlCommand::Quit);
-            Response::ok(json!({"stopping": true}))
-        }
+        "stop" => control_string(control_tx, ControlCommand::Quit),
         "toggle-launcher" => {
             eprintln!(
                 "zerodyne: timing ipc recv t={}",
@@ -192,24 +199,48 @@ fn dispatch(_core: &Core, control_tx: &Sender<ControlCommand>, req: &Request) ->
         }
         "lock" => control_string(control_tx, ControlCommand::Lock),
         "lock-status" => control_string(control_tx, ControlCommand::LockStatus),
-        "unlock" => {
-            let _ = control_tx.send(ControlCommand::Unlock);
-            Response::ok(json!({"message": "ok"}))
-        }
         other => Response::error(format!("unknown op {other:?} (want ping|stop|controls)")),
     }
 }
 
 fn control_string<F>(control_tx: &Sender<ControlCommand>, make: F) -> Response
 where
-    F: FnOnce(Sender<String>) -> ControlCommand,
+    F: FnOnce(Reply) -> ControlCommand,
 {
     let (reply_tx, reply_rx) = channel();
     if control_tx.send(make(reply_tx)).is_err() {
         return Response::error("shell loop unreachable");
     }
     match reply_rx.recv_timeout(Duration::from_secs(2)) {
-        Ok(message) => Response::ok(json!({"message": message})),
+        Ok(Err(error)) => Response::error(error),
+        Ok(Ok(message)) => Response::ok(json!({"message": message})),
         Err(_) => Response::error("shell loop did not reply"),
+    }
+}
+
+fn acquire_instance(dir: &std::path::Path) -> std::io::Result<std::fs::File> {
+    std::fs::create_dir_all(dir)?;
+    let file = std::fs::File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(dir.join("instance.lock"))?;
+    file.try_lock()?;
+    Ok(file)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn exclusive_until_owner_drops() {
+        let dir = std::env::temp_dir().join(format!("zerodyne-instance-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let owner = acquire_instance(&dir).unwrap();
+        assert!(acquire_instance(&dir).is_err());
+        drop(owner);
+        drop(acquire_instance(&dir).unwrap());
+        std::fs::remove_file(dir.join("instance.lock")).unwrap();
+        std::fs::remove_dir(dir).unwrap();
     }
 }

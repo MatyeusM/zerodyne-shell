@@ -89,7 +89,10 @@ pub enum WorkerEvent {
         result: Result<ResultData, String>,
     },
     /// PAM authentication finished (session lock).
-    PamDone { result: Result<(), String> },
+    PamDone {
+        epoch: u64,
+        result: Result<(), String>,
+    },
 }
 
 /// Spawn a one-shot status poll.
@@ -116,9 +119,9 @@ pub fn spawn_exec(
 
 /// Spawn a PAM authentication attempt (password never leaves this
 /// thread's stack into logs/argv; see `zerodyne_core::pam`).
-pub fn spawn_pam(tx: Sender<WorkerEvent>, user: String, password: String) {
+pub fn spawn_pam(epoch: u64, tx: Sender<WorkerEvent>, user: String, password: String) {
     std::thread::spawn(move || {
         let result = zerodyne_core::pam::authenticate(&user, &password);
-        let _ = tx.send(WorkerEvent::PamDone { result });
+        let _ = tx.send(WorkerEvent::PamDone { epoch, result });
     });
 }
