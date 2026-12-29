@@ -98,13 +98,16 @@ pub(super) fn paint_row(app: &mut ShellApp, ui: &mut Ui, rect: Rect, proj: &Proj
         app,
         &painter,
         glyph,
-        pos2(rect.min.x + 14.0, cy),
-        28.0,
+        pos2(rect.min.x + crate::theme::ICON_DEVICE / 2.0, cy),
+        crate::theme::ICON_DEVICE,
         main_color,
     );
 
     let forget_resp = if proj.known {
-        let frect = Rect::from_center_size(pos2(rect.max.x - SPACE_SM - 8.0, cy), vec2(24.0, 24.0));
+        let frect = Rect::from_center_size(
+            pos2(rect.max.x - SPACE_SM - ICON_ACTION / 2.0, cy),
+            vec2(24.0, 24.0),
+        );
         let r = ui
             .interact(
                 frect,
@@ -117,15 +120,25 @@ pub(super) fn paint_row(app: &mut ShellApp, ui: &mut Ui, rect: Rect, proj: &Proj
         } else {
             palette.muted
         };
-        icon(app, &painter, icons::FORGET, frect.center(), 16.0, color);
+        icon(
+            app,
+            &painter,
+            icons::FORGET,
+            frect.center(),
+            ICON_ACTION,
+            color,
+        );
         Some(r)
     } else {
         None
     };
 
-    let label_x = rect.min.x + 28.0 + SPACE_SM;
-    let avail = (rect.max.x - SPACE_SM - label_x).max(0.0);
-    let title_font = text(FONT_SM);
+    let label_x = rect.min.x + crate::theme::ICON_DEVICE + SPACE_SM;
+    let label_end = forget_resp
+        .as_ref()
+        .map_or(rect.max.x - SPACE_SM, |r| r.rect.min.x - SPACE_XS);
+    let avail = (label_end - label_x).max(0.0);
+    let title_font = text(FONT_BODY);
     let title_h = painter
         .layout_no_wrap("Ag".to_string(), title_font.clone(), palette.text)
         .size()
@@ -143,7 +156,7 @@ pub(super) fn paint_row(app: &mut ShellApp, ui: &mut Ui, rect: Rect, proj: &Proj
             }
         });
     let two_line = second_line.is_some();
-    let sub_font = mono_regular(FONT_XS);
+    let sub_font = text_medium(FONT_DETAIL);
     let sub_h = painter
         .layout_no_wrap("Ag".to_string(), sub_font.clone(), palette.muted)
         .size()
@@ -163,7 +176,7 @@ pub(super) fn paint_row(app: &mut ShellApp, ui: &mut Ui, rect: Rect, proj: &Proj
             &painter,
             label_x,
             ty + title_h + sub_h / 2.0,
-            second,
+            &crate::shapes::elide_right(&painter, second, &sub_font, avail),
             &sub_font,
             palette.muted,
         );
@@ -202,94 +215,5 @@ pub(super) fn paint_row(app: &mut ShellApp, ui: &mut Ui, rect: Rect, proj: &Proj
             "bluetooth-device",
             &[action.to_string(), proj.address.clone()],
         );
-    }
-}
-
-pub(super) fn paint_hero(app: &mut ShellApp, ui: &mut Ui, x: f32, y: f32, inner_w: f32) {
-    let painter = ui.painter().clone();
-    let palette = app.tokens.palette;
-    let cy = y + HERO_H / 2.0;
-    let powered = app.bt_powered;
-    let count = app.bt_connected_count;
-    let icon_name = icons::bluetooth_icon(powered, count > 0);
-    icon(
-        app,
-        &painter,
-        icon_name,
-        pos2(x + 12.0, cy),
-        24.0,
-        if powered {
-            palette.primary
-        } else {
-            palette.muted
-        },
-    );
-    let title_font = text(FONT_SM);
-    let sub_font = mono_regular(FONT_XS);
-    let title_h = painter
-        .layout_no_wrap("Ag".to_string(), title_font.clone(), palette.text)
-        .size()
-        .y;
-    let sub_h = painter
-        .layout_no_wrap("Ag".to_string(), sub_font.clone(), palette.muted)
-        .size()
-        .y;
-    let label_x = x + 24.0 + SPACE_SM;
-    let ty = y + (HERO_H - title_h - sub_h) / 2.0;
-    text_left(
-        &painter,
-        label_x,
-        ty + title_h / 2.0,
-        "Bluetooth",
-        &title_font,
-        palette.text,
-    );
-    let subtitle = if !app.bt_available {
-        "no adapter".to_string()
-    } else if !powered {
-        "turned off".to_string()
-    } else if count == 1 {
-        "1 connected".to_string()
-    } else if count > 1 {
-        format!("{count} connected")
-    } else {
-        "on".to_string()
-    };
-    text_left(
-        &painter,
-        label_x,
-        ty + title_h + sub_h / 2.0,
-        &subtitle,
-        &sub_font,
-        palette.muted,
-    );
-
-    if app.bt_available {
-        let action_icon = if powered {
-            icons::BLUETOOTH_OFF
-        } else {
-            icons::BLUETOOTH
-        };
-        let busy = app.in_flight_exec.contains(&ExecArea::BluetoothPanel);
-        let rect = Rect::from_center_size(pos2(x + inner_w - 10.0, cy), vec2(24.0, 24.0));
-        let resp = ui
-            .interact(rect, Id::unique("bt-power-action"), Sense::click())
-            .on_hover_cursor(egui::CursorIcon::PointingHand);
-        let color = if busy {
-            palette.muted
-        } else if resp.hovered() {
-            palette.primary
-        } else {
-            palette.text
-        };
-        icon(app, &painter, action_icon, rect.center(), 20.0, color);
-        if resp.clicked() && !busy {
-            let arg = if powered { "off" } else { "on" };
-            app.request_exec(
-                ExecTag::BluetoothPower,
-                "bluetooth-power",
-                &[arg.to_string()],
-            );
-        }
     }
 }

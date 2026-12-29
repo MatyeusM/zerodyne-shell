@@ -11,10 +11,10 @@ use crate::shell::ShellApp;
 use crate::shell::border::CornerCuts;
 use crate::shell::widgets::{icon, text_center};
 use crate::shell::worker::{ExecArea, ExecTag};
-use crate::theme::{FONT_SM, SPACE_LG, SPACE_SM, text};
+use crate::theme::{FONT_BODY, SPACE_LG, SPACE_SM, text};
 
 const PADDING: f32 = SPACE_LG;
-const ICON_SIZE: f32 = 64.0;
+const ACTION_BOX: f32 = 64.0;
 
 struct Entry {
     label: &'static str,
@@ -51,18 +51,18 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
     }
     let painter = ui.painter().clone();
     let palette = app.tokens.palette;
-    let font = text(FONT_SM);
+    let font = text(FONT_BODY);
     let label_h = painter
         .layout_no_wrap("Ag".to_string(), font.clone(), palette.text)
         .size()
         .y;
     let widths: Vec<f32> = ENTRIES
         .iter()
-        .map(|entry| crate::shapes::text_width(&painter, entry.label, &font).max(ICON_SIZE))
+        .map(|entry| crate::shapes::text_width(&painter, entry.label, &font).max(ACTION_BOX))
         .collect();
     let total_w: f32 = widths.iter().sum::<f32>() + SPACE_LG * (ENTRIES.len() - 1) as f32;
     let card_w = total_w + 2.0 * PADDING;
-    let card_h = 2.0 * PADDING + ICON_SIZE + SPACE_SM + label_h;
+    let card_h = 2.0 * PADDING + ACTION_BOX + SPACE_SM + label_h;
     let rect = Rect::from_center_size(screen.center(), vec2(card_w, card_h));
     card_frame(ui, app, rect, CornerCuts::TL_BR);
     let busy = app.in_flight_exec.contains(&ExecArea::PowerPanel);
@@ -71,7 +71,7 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
     for (entry, width) in ENTRIES.iter().zip(widths.iter()) {
         let col = Rect::from_min_size(
             pos2(x, rect.min.y + PADDING),
-            vec2(*width, ICON_SIZE + SPACE_SM + label_h),
+            vec2(*width, ACTION_BOX + SPACE_SM + label_h),
         );
         let resp = ui
             .interact(
@@ -89,14 +89,14 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
             app,
             &painter,
             entry.icon,
-            pos2(col.center().x, col.min.y + ICON_SIZE / 2.0),
-            48.0, // glyph ink ~46px in the 64px box, as in QML
+            pos2(col.center().x, col.min.y + ACTION_BOX / 2.0),
+            crate::theme::ICON_POWER,
             color,
         );
         text_center(
             &painter,
             Rect::from_min_size(
-                pos2(col.min.x, col.min.y + ICON_SIZE + SPACE_SM),
+                pos2(col.min.x, col.min.y + ACTION_BOX + SPACE_SM),
                 vec2(*width, label_h),
             ),
             entry.label,
@@ -157,24 +157,24 @@ mod tests {
             },
             |ui| {
                 let painter = ui.painter().clone();
-                let font = text(FONT_SM);
+                let font = text(FONT_BODY);
                 let label_h = painter
                     .layout_no_wrap("Ag".to_string(), font.clone(), egui::Color32::WHITE)
                     .size()
                     .y;
                 let widths: Vec<f32> = ENTRIES
                     .iter()
-                    .map(|e| crate::shapes::text_width(&painter, e.label, &font).max(ICON_SIZE))
+                    .map(|e| crate::shapes::text_width(&painter, e.label, &font).max(ACTION_BOX))
                     .collect();
                 let total_w: f32 =
                     widths.iter().sum::<f32>() + SPACE_LG * (ENTRIES.len() - 1) as f32;
                 let card_w = total_w + 2.0 * PADDING;
-                let card_h = 2.0 * PADDING + ICON_SIZE + SPACE_SM + label_h;
+                let card_h = 2.0 * PADDING + ACTION_BOX + SPACE_SM + label_h;
                 let rect = Rect::from_center_size(screen.center(), vec2(card_w, card_h));
                 let lock_x = rect.min.x + PADDING + widths[0] + SPACE_LG;
                 lock_center = pos2(
                     lock_x + widths[1] / 2.0,
-                    rect.min.y + PADDING + (ICON_SIZE + SPACE_SM + label_h) / 2.0,
+                    rect.min.y + PADDING + (ACTION_BOX + SPACE_SM + label_h) / 2.0,
                 );
                 paint(&mut app, ui, screen);
             },

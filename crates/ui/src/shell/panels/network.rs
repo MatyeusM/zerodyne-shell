@@ -16,10 +16,13 @@ use crate::shell::widgets::{
     icon, paint_wrapped, section_label, separator, text_left, wrapped_height,
 };
 use crate::shell::worker::ExecTag;
-use crate::theme::{FONT_SM, FONT_XS, SPACE_MD, SPACE_SM, SPACE_XS, mono_regular, text};
+use crate::theme::{
+    FONT_BODY, FONT_DETAIL, FONT_HEADING, ICON_ACTION, ICON_HEADER, SPACE_MD, SPACE_SM, SPACE_XS,
+    text, text_medium,
+};
 
 const PADDING: f32 = SPACE_MD;
-const HERO_H: f32 = 32.0;
+const HERO_H: f32 = crate::theme::ROW_DOUBLE;
 
 pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
     if !app.open_network {
@@ -29,37 +32,39 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
     let palette = app.tokens.palette;
     let link = app.link.clone();
     let label_h = painter
-        .layout_no_wrap("Ag".to_string(), text(FONT_SM), palette.text)
+        .layout_no_wrap("Ag".to_string(), text(FONT_BODY), palette.text)
         .size()
         .y;
     let small_h = painter
-        .layout_no_wrap("Ag".to_string(), mono_regular(FONT_XS), palette.text)
+        .layout_no_wrap("Ag".to_string(), text_medium(FONT_DETAIL), palette.text)
         .size()
         .y;
 
     // Width: widest measured need (wifi rows / hero), floored/capped.
-    let mut inner_w = 352.0f32;
+    let mut inner_w = 384.0f32;
     for net in &app.wifi_networks {
-        let w = shapes::text_width(&painter, &net.ssid, &text(FONT_SM)) + 14.0 + 8.0 + 48.0;
+        let w = shapes::text_width(&painter, &net.ssid, &text(FONT_BODY))
+            + 3.0 * (ICON_ACTION + SPACE_XS)
+            + SPACE_SM;
         inner_w = inner_w.max(w);
     }
     if let Some(link) = &link {
-        let hero_w =
-            24.0 + SPACE_SM
-                + shapes::text_width(&painter, &link.title(), &text(FONT_SM)).max(
-                    shapes::text_width(&painter, &link.subtitle(), &mono_regular(FONT_XS)),
-                )
-                + SPACE_SM
-                + 52.0;
+        let hero_w = ICON_HEADER
+            + SPACE_SM
+            + shapes::text_width(&painter, &link.title(), &text(FONT_HEADING)).max(
+                shapes::text_width(&painter, &link.subtitle(), &text_medium(FONT_DETAIL)),
+            )
+            + SPACE_SM
+            + 52.0;
         inner_w = inner_w.max(hero_w);
     }
-    inner_w = inner_w.clamp(352.0, 512.0);
+    inner_w = inner_w.clamp(384.0, 512.0);
     let card_w = inner_w + 2.0 * PADDING;
 
     let error = app.network_error.clone();
     let error_h = error
         .as_ref()
-        .map(|e| wrapped_height(&painter, inner_w, e, &text(FONT_SM)))
+        .map(|e| wrapped_height(&painter, inner_w, e, &text(FONT_BODY)))
         .unwrap_or(0.0);
     let band = app.band.clone();
     let show_band = link.is_some() && band.is_some();
@@ -102,7 +107,7 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
             pos2(body.min.x, y),
             inner_w,
             error,
-            &text(FONT_SM),
+            &text(FONT_BODY),
             palette.tertiary,
         );
         y += error_h;
@@ -123,7 +128,7 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
             palette.muted,
         );
         y += label_h + SPACE_SM;
-        paint_stats(app, &painter, body.min.x, y, link);
+        paint_stats(app, &painter, body.min.x, y, inner_w, link);
         y += stats_h - label_h - SPACE_SM;
     }
     if show_band {

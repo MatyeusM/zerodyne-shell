@@ -51,11 +51,6 @@ pub const F_REGULAR: &str = "rajdhani";
 pub const F_MEDIUM: &str = "rajdhani-medium";
 pub const F_SEMIBOLD: &str = "rajdhani-semibold";
 pub const F_BOLD: &str = "rajdhani-bold";
-pub const F_MONO: &str = "jetbrains-mono";
-pub const F_MONO_MEDIUM: &str = "jetbrains-mono-medium";
-pub const F_MONO_SEMIBOLD: &str = "jetbrains-mono-semibold";
-pub const F_MONO_BOLD: &str = "jetbrains-mono-bold";
-
 pub fn font(size: f32, family: &str) -> FontId {
     FontId::new(size, FontFamily::Name(family.into()))
 }
@@ -78,30 +73,20 @@ pub fn text_semibold(size: f32) -> FontId {
     font(size, F_SEMIBOLD)
 }
 
-/// QML `Typography.mono()` default: JetBrains Mono Bold, for numbers.
-pub fn mono(size: f32) -> FontId {
-    font(size, F_MONO_BOLD)
-}
+// Rajdhani hierarchy. Keep measurements and paint on the same role.
+pub const FONT_DETAIL: f32 = 14.0;
+pub const FONT_BODY: f32 = 16.0;
+pub const FONT_HEADING: f32 = 18.0;
 
-pub fn mono_regular(size: f32) -> FontId {
-    font(size, F_MONO)
-}
-
-pub fn mono_medium(size: f32) -> FontId {
-    font(size, F_MONO_MEDIUM)
-}
-
-pub fn mono_semibold(size: f32) -> FontId {
-    font(size, F_MONO_SEMIBOLD)
-}
-
-// Type scale (`Typography.qml`, rem = 16px).
-pub const FONT_XS: f32 = 12.0;
-pub const FONT_SM: f32 = 14.0;
-pub const FONT_BASE: f32 = 16.0;
-pub const FONT_LG: f32 = 20.0;
-pub const FONT_XL: f32 = 24.0;
-pub const FONT_2XL: f32 = 28.0;
+// SVG boxes include their viewBox padding. A 22 point MDI glyph
+// typically has 18 points of ink alongside an 18 point heading.
+pub const ICON_ACTION: f32 = 20.0;
+pub const ICON_DEVICE: f32 = 22.0;
+pub const ICON_HEADER: f32 = 28.0;
+pub const ICON_APP: f32 = 32.0;
+pub const ICON_POWER: f32 = 48.0;
+pub const ROW_SINGLE: f32 = 32.0;
+pub const ROW_DOUBLE: f32 = 48.0;
 
 // Spacing scale (`Spacing.qml`).
 pub const SPACE_XXS: f32 = 4.0;
@@ -194,6 +179,13 @@ impl Tokens {
         visuals.menu_corner_radius = zero;
         let mut style = (*ctx.global_style()).clone();
         style.spacing.item_spacing = egui::vec2(SPACE_XS, SPACE_XXS);
+        style.text_styles.extend([
+            (egui::TextStyle::Small, text_medium(FONT_DETAIL)),
+            (egui::TextStyle::Body, text_medium(FONT_BODY)),
+            (egui::TextStyle::Button, text(FONT_BODY)),
+            (egui::TextStyle::Heading, text(FONT_HEADING)),
+            (egui::TextStyle::Monospace, text_medium(FONT_BODY)),
+        ]);
         style.visuals = visuals;
         ctx.set_global_style(std::sync::Arc::new(style));
     }

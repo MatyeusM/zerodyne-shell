@@ -11,12 +11,12 @@ use crate::shell::ShellApp;
 use crate::shell::border::CornerCuts;
 use crate::shell::model::{self, GpuView, PerformanceView};
 use crate::shell::widgets::{paint_wrapped, separator, text_left, wrapped_height};
-use crate::theme::{FONT_SM, FONT_XS, SPACE_MD, SPACE_SM, mono, mono_regular, text};
+use crate::theme::{FONT_BODY, FONT_DETAIL, SPACE_MD, SPACE_SM, text, text_medium};
 
 const WIDTH: f32 = 576.0;
 const PADDING: f32 = SPACE_MD;
 const LABEL_COL: f32 = 160.0;
-const ROW_H: f32 = 32.0;
+const ROW_H: f32 = crate::theme::ROW_DOUBLE;
 
 fn severity_color(pct: f64, palette: crate::theme::Palette) -> Color32 {
     if pct >= 90.0 {
@@ -48,7 +48,7 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
     let error = app.perf_error.clone();
     let error_h = error
         .as_ref()
-        .map(|e| wrapped_height(&painter, inner_w, e, &text(FONT_SM)))
+        .map(|e| wrapped_height(&painter, inner_w, e, &text(FONT_BODY)))
         .unwrap_or(0.0);
     let mut content_h =
         ROW_H + SPACE_SM + 1.0 + SPACE_SM + ROW_H + SPACE_SM + 1.0 + SPACE_SM + ROW_H;
@@ -89,7 +89,7 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
             pos2(body.min.x, y),
             inner_w,
             error,
-            &text(FONT_SM),
+            &text(FONT_BODY),
             palette.tertiary,
         );
     }
@@ -103,8 +103,8 @@ fn row_labels(
     subtitle: &str,
     palette: crate::theme::Palette,
 ) {
-    let title_font = text(FONT_SM);
-    let sub_font = mono_regular(FONT_XS);
+    let title_font = text(FONT_BODY);
+    let sub_font = text_medium(FONT_DETAIL);
     let title_h = painter
         .layout_no_wrap("Ag".to_string(), title_font.clone(), palette.text)
         .size()
@@ -168,7 +168,7 @@ fn paint_bar(
             first = false;
         }
     }
-    let font = mono(FONT_SM);
+    let font = text(FONT_BODY);
     let _cy = rect.center().y;
     painter.text(
         rect.center(),

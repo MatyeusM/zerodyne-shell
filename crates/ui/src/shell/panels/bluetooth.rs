@@ -16,11 +16,14 @@ use crate::shell::widgets::{
     icon, paint_wrapped, section_label, separator, text_left, wrapped_height,
 };
 use crate::shell::worker::{ExecArea, ExecTag};
-use crate::theme::{FONT_SM, FONT_XS, SPACE_MD, SPACE_SM, SPACE_XS, mono_regular, text};
+use crate::theme::{
+    FONT_BODY, FONT_DETAIL, FONT_HEADING, ICON_ACTION, ICON_HEADER, SPACE_MD, SPACE_SM, SPACE_XS,
+    text, text_medium,
+};
 
 const INNER_W: f32 = 300.0; // QML content floor
 const PADDING: f32 = SPACE_MD;
-const HERO_H: f32 = 32.0;
+const HERO_H: f32 = crate::theme::ROW_DOUBLE;
 const LIST_MAX_H: f32 = 192.0;
 
 #[derive(Debug, Clone)]
@@ -41,12 +44,12 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
     let painter = ui.painter().clone();
     let palette = app.tokens.palette;
     let label_h = painter
-        .layout_no_wrap("Ag".to_string(), text(FONT_SM), palette.text)
+        .layout_no_wrap("Ag".to_string(), text(FONT_BODY), palette.text)
         .size()
         .y;
     let title_h = label_h;
     let sub_h = painter
-        .layout_no_wrap("Ag".to_string(), mono_regular(FONT_XS), palette.muted)
+        .layout_no_wrap("Ag".to_string(), text_medium(FONT_DETAIL), palette.muted)
         .size()
         .y;
 
@@ -54,13 +57,17 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
     let error = app.bt_error.clone();
     let error_h = error
         .as_ref()
-        .map(|e| wrapped_height(&painter, INNER_W, e, &text(FONT_SM)))
+        .map(|e| wrapped_height(&painter, INNER_W, e, &text(FONT_BODY)))
         .unwrap_or(0.0);
 
     let row_h = |p: &Proj| -> f32 {
         let two_line = p.pending.is_some() || !p.detail.is_empty();
         let lines = if two_line { title_h + sub_h } else { title_h };
-        lines.max(28.0) + SPACE_XS
+        (lines + SPACE_XS).max(if two_line {
+            crate::theme::ROW_DOUBLE
+        } else {
+            crate::theme::ROW_SINGLE
+        })
     };
     let header_h = label_h + SPACE_XS;
     let mut scroll_content = 0.0f32;
@@ -118,7 +125,7 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
             pos2(body.min.x, y),
             INNER_W,
             error,
-            &text(FONT_SM),
+            &text(FONT_BODY),
             palette.tertiary,
         );
         y += error_h;
@@ -179,7 +186,7 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
             body.min.x,
             list_rect.center().y,
             empty,
-            &text(FONT_SM),
+            &text(FONT_BODY),
             palette.muted,
         );
     }
@@ -267,8 +274,10 @@ fn is_mac_like(n: &str) -> bool {
             .all(|p| p.len() == 2 && p.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
+mod header;
 mod rows;
-use rows::{paint_hero, paint_row, paint_scroll_list};
+use header::paint_hero;
+use rows::{paint_row, paint_scroll_list};
 #[cfg(test)]
 mod tests {
     use super::*;

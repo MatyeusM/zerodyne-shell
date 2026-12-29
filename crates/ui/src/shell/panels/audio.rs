@@ -13,7 +13,9 @@ use crate::shell::widgets::{
     wrapped_height,
 };
 use crate::shell::worker::ExecTag;
-use crate::theme::{FONT_BASE, FONT_SM, SPACE_MD, SPACE_SM, SPACE_XS, mono, text, text_regular};
+use crate::theme::{
+    FONT_BODY, FONT_HEADING, ICON_DEVICE, SPACE_MD, SPACE_SM, SPACE_XS, text, text_medium,
+};
 
 const WIDTH: f32 = 384.0;
 const PADDING: f32 = SPACE_MD;
@@ -31,16 +33,16 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
     let input_muted = audio.input_muted_qml();
 
     let inner_w = WIDTH - 2.0 * PADDING;
-    let header_font = text(FONT_BASE);
+    let header_font = text(FONT_HEADING);
     let header_h = painter
         .layout_no_wrap("Ag".to_string(), header_font.clone(), palette.text)
         .size()
         .y;
     let label_h = painter
-        .layout_no_wrap("Ag".to_string(), text(FONT_SM), palette.text)
+        .layout_no_wrap("Ag".to_string(), text(FONT_BODY), palette.text)
         .size()
         .y;
-    let row_h = label_h + SPACE_XS;
+    let row_h = (label_h + SPACE_XS).max(crate::theme::ROW_SINGLE);
     let sinks_content_h = if audio.sinks.is_empty() {
         label_h
     } else {
@@ -56,7 +58,7 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
     let error = app.audio_panel_error.clone();
     let error_h = error
         .as_ref()
-        .map(|e| wrapped_height(&painter, inner_w, e, &text(FONT_SM)))
+        .map(|e| wrapped_height(&painter, inner_w, e, &text(FONT_BODY)))
         .unwrap_or(0.0);
     let slider_h = SPACE_MD;
     // Column spacing 12 between visible children.
@@ -89,7 +91,7 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
 
     // Header: description (elided) vs volume percent.
     let pct_text = format!("{}%", audio.volume_pct);
-    let pct_font = mono(FONT_BASE);
+    let pct_font = text(FONT_HEADING);
     let pct_w = crate::shapes::text_width(&painter, &pct_text, &pct_font);
     let desc = if audio.sink.description.is_empty() {
         "Audio".to_string()
@@ -192,7 +194,7 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
             pos2(body.min.x, y),
             inner_w,
             error,
-            &text(FONT_SM),
+            &text(FONT_BODY),
             palette.tertiary,
         );
     }

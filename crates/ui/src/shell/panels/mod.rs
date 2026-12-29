@@ -101,7 +101,7 @@ fn paint_perf_tooltip(app: &mut ShellApp, ui: &mut Ui) {
     }
     let painter = ui.painter().clone();
     let palette = app.tokens.palette;
-    let font = crate::theme::text(crate::theme::FONT_SM);
+    let font = crate::theme::text(crate::theme::FONT_BODY);
     let label = app.perf_top_source();
     let text_w = crate::shapes::text_width(&painter, label, &font);
     let rect = Rect::from_min_size(

@@ -1,8 +1,6 @@
 //! Fonts.
 //!
-//! Rajdhani (display) and plain JetBrains Mono (numbers) are embedded
-//! — deliberately *not* the Nerd Font variant: shell icons are MDI
-//! SVGs (`icons.rs`), so no Private Use Area glyphs are ever needed.
+//! All shell text uses Rajdhani. Shell controls use SVG assets.
 //!
 //! egui's bundled default fonts are **never** used: we depend on egui
 //! without its `default_fonts` feature, definitions start from
@@ -17,23 +15,12 @@ use std::path::PathBuf;
 use egui::Context;
 use egui::text::{FontData, FontDefinitions, FontFamily};
 
-use crate::theme::{
-    F_BOLD, F_MEDIUM, F_MONO, F_MONO_BOLD, F_MONO_MEDIUM, F_MONO_SEMIBOLD, F_REGULAR, F_SEMIBOLD,
-};
+use crate::theme::{F_BOLD, F_MEDIUM, F_REGULAR, F_SEMIBOLD};
 
 const REGULAR: &[u8] = include_bytes!("../../../assets/fonts/rajdhani/Rajdhani-Regular.ttf");
 const MEDIUM: &[u8] = include_bytes!("../../../assets/fonts/rajdhani/Rajdhani-Medium.ttf");
 const SEMIBOLD: &[u8] = include_bytes!("../../../assets/fonts/rajdhani/Rajdhani-SemiBold.ttf");
 const BOLD: &[u8] = include_bytes!("../../../assets/fonts/rajdhani/Rajdhani-Bold.ttf");
-const MONO_REGULAR: &[u8] =
-    include_bytes!("../../../assets/fonts/jetbrains-mono/JetBrainsMono-Regular.ttf");
-const MONO_MEDIUM: &[u8] =
-    include_bytes!("../../../assets/fonts/jetbrains-mono/JetBrainsMono-Medium.ttf");
-const MONO_SEMIBOLD: &[u8] =
-    include_bytes!("../../../assets/fonts/jetbrains-mono/JetBrainsMono-SemiBold.ttf");
-const MONO_BOLD: &[u8] =
-    include_bytes!("../../../assets/fonts/jetbrains-mono/JetBrainsMono-Bold.ttf");
-
 /// Font names egui ships in its `default_fonts` bundle. None of these
 /// may appear in our definitions; see `audit_default_fonts`.
 const EGUI_DEFAULT_FONT_NAMES: &[&str] = &[
@@ -56,10 +43,6 @@ pub fn install(ctx: &Context) {
         (F_MEDIUM, MEDIUM),
         (F_SEMIBOLD, SEMIBOLD),
         (F_BOLD, BOLD),
-        (F_MONO, MONO_REGULAR),
-        (F_MONO_MEDIUM, MONO_MEDIUM),
-        (F_MONO_SEMIBOLD, MONO_SEMIBOLD),
-        (F_MONO_BOLD, MONO_BOLD),
     ] {
         fonts.font_data.insert(
             family.to_owned(),
@@ -69,13 +52,13 @@ pub fn install(ctx: &Context) {
             .families
             .insert(FontFamily::Name(family.into()), vec![family.to_owned()]);
     }
-    if let Some(list) = fonts.families.get_mut(&FontFamily::Proportional) {
-        list.insert(0, F_MEDIUM.to_owned());
-    }
-    if let Some(list) = fonts.families.get_mut(&FontFamily::Monospace) {
-        list.insert(0, F_MONO_BOLD.to_owned());
-        list.push(F_MONO.to_owned());
-    }
+    // egui requires both built-in family slots even with default fonts off.
+    fonts
+        .families
+        .insert(FontFamily::Proportional, vec![F_MEDIUM.into()]);
+    fonts
+        .families
+        .insert(FontFamily::Monospace, vec![F_BOLD.into()]);
     // System fallbacks for glyphs the embedded faces lack.
     for (index, bytes) in load_system_fallbacks().into_iter().enumerate() {
         let name = format!("system-fallback-{index}");
@@ -83,11 +66,8 @@ pub fn install(ctx: &Context) {
             name.clone(),
             std::sync::Arc::new(FontData::from_owned(bytes)),
         );
-        if let Some(list) = fonts.families.get_mut(&FontFamily::Proportional) {
-            list.push(name.clone());
-        }
-        if let Some(list) = fonts.families.get_mut(&FontFamily::Monospace) {
-            list.push(name);
+        for family in fonts.families.values_mut() {
+            family.push(name.clone());
         }
     }
     audit_default_fonts(&mut fonts);
@@ -122,8 +102,8 @@ fn audit_default_fonts(fonts: &mut FontDefinitions) {
     if !stripped.is_empty() {
         eprintln!(
             "zerodyne: warning: egui default font(s) {stripped:?} would have \
-             been used; stripped. UI text must come from embedded Rajdhani / \
-             JetBrains Mono or system fallbacks (see crates/ui/src/fonts.rs)."
+             been used; stripped. UI text must come from embedded Rajdhani \
+             or system fallbacks (see crates/ui/src/fonts.rs)."
         );
     }
     let proportional_ok = fonts
@@ -192,6 +172,13 @@ fn load_system_fallbacks() -> Vec<Vec<u8>> {
         if out.len() >= MAX_FALLBACK_FILES {
             break;
         }
+        let Some(file) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        let file = file.to_ascii_lowercase();
+        if file.contains("nerd") || file.contains("mono") {
+            continue;
+        }
         let Ok(bytes) = std::fs::read(&path) else {
             continue;
         };
@@ -203,4 +190,51 @@ fn load_system_fallbacks() -> Vec<Vec<u8>> {
         out.push(bytes);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::theme::{FONT_BODY, FONT_DETAIL, text, text_medium};
+
+    #[test]
+    fn desktop_type_fits_the_shared_rows() {
+        use crate::theme::{FONT_HEADING, ROW_DOUBLE, ROW_SINGLE};
+        for scale in [1.0, 1.25, 1.5, 2.0] {
+            let ctx = Context::default();
+            install(&ctx);
+            ctx.set_pixels_per_point(scale);
+            let mut out = ctx.run_ui(Default::default(), |ui| {
+                let measure = |font| {
+                    ui.painter()
+                        .layout_no_wrap("Ag 88%".into(), font, egui::Color32::WHITE)
+                        .size()
+                        .y
+                };
+                let title = measure(text(FONT_HEADING));
+                let detail = measure(text_medium(FONT_DETAIL));
+                assert!(title <= ROW_SINGLE - 8.0, "bar {title} at {scale}");
+                assert!(
+                    title + detail <= ROW_DOUBLE,
+                    "header {title} + {detail} at {scale}"
+                );
+                assert!(measure(text(FONT_BODY)) + detail <= ROW_DOUBLE);
+            });
+            out.textures_delta.clear();
+        }
+    }
+
+    #[test]
+    fn shell_text_covers_numbers_units_and_password_echo() {
+        let ctx = Context::default();
+        install(&ctx);
+        let mut output = ctx.run_ui(Default::default(), |ui| {
+            ui.fonts_mut(|fonts| {
+                for font in [text(FONT_BODY), text_medium(FONT_DETAIL)] {
+                    assert!(fonts.has_glyphs(&font, "0123456789%: · °C … •"));
+                }
+            });
+        });
+        output.textures_delta.clear();
+    }
 }

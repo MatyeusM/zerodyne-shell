@@ -113,7 +113,7 @@ fn paint_tray_icon(
     } else {
         egui::Color32::WHITE
     };
-    let rect = Rect::from_center_size(center, vec2(20.0, 20.0));
+    let rect = Rect::from_center_size(center, egui::Vec2::splat(TRAY_SIZE));
     if let Some((w, h, data)) = pixmap
         && *w > 0
         && *h > 0

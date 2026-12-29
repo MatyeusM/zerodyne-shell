@@ -13,7 +13,7 @@ use super::notifications::StoredNotification;
 use super::widgets::{paint_wrapped, text_left, wrapped_height};
 use crate::anim::ease_out_cubic;
 use crate::color;
-use crate::theme::{FONT_BASE, FONT_SM, FONT_XS, SPACE_MD, SPACE_SM, SPACE_XXS, text};
+use crate::theme::{FONT_BODY, FONT_DETAIL, FONT_HEADING, SPACE_MD, SPACE_SM, SPACE_XXS, text};
 
 const CARD_W: f32 = 384.0;
 const PADDING: f32 = SPACE_SM; // 12
@@ -44,15 +44,15 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
             0.0
         } else {
             painter
-                .layout_no_wrap("Ag".to_string(), text(FONT_XS), palette.text)
+                .layout_no_wrap("Ag".to_string(), text(FONT_DETAIL), palette.text)
                 .size()
                 .y
         };
-        let summary_h = wrapped_height(&painter, inner_w, &notif.summary, &text(FONT_BASE));
+        let summary_h = wrapped_height(&painter, inner_w, &notif.summary, &text(FONT_HEADING));
         let body_h = if notif.body.is_empty() {
             0.0
         } else {
-            wrapped_height(&painter, inner_w, &notif.body, &text(FONT_SM))
+            wrapped_height(&painter, inner_w, &notif.body, &text(FONT_BODY))
         };
         let mut lines = 0;
         let mut h = 0.0f32;
@@ -157,13 +157,13 @@ fn paint_card_text(
     let tx = rect.min.x + PADDING;
     let inner_w = CARD_W - 2.0 * PADDING;
     if !notif.app.is_empty() {
-        let label = crate::shapes::elide_right(painter, &notif.app, &text(FONT_XS), inner_w);
+        let label = crate::shapes::elide_right(painter, &notif.app, &text(FONT_DETAIL), inner_w);
         text_left(
             painter,
             tx,
             ty + layout.app_h / 2.0,
             &label,
-            &text(FONT_XS),
+            &text(FONT_DETAIL),
             with_alpha(palette.muted),
         );
         ty += layout.app_h + SPACE_XXS;
@@ -173,7 +173,7 @@ fn paint_card_text(
         pos2(tx, ty),
         inner_w,
         &notif.summary,
-        &text(FONT_BASE),
+        &text(FONT_HEADING),
         with_alpha(palette.text),
     );
     ty += layout.summary_h;
@@ -184,7 +184,7 @@ fn paint_card_text(
             pos2(tx, ty),
             inner_w,
             &notif.body,
-            &text(FONT_SM),
+            &text(FONT_BODY),
             with_alpha(palette.muted),
         );
     }

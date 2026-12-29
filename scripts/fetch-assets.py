@@ -2,12 +2,11 @@
 """Generate zerodyne's Material Design Icons.
 
 This is the only script that downloads assets. The build never touches
-the network; run this deliberately after cloning or after changing an
-icon name. (Fonts are already vendored under assets/fonts/: Rajdhani +
-plain JetBrains Mono — no Nerd Font; shell icons are these SVGs.)
+the network; run this deliberately after changing an
+icon name. (Rajdhani is already vendored under assets/fonts/.)
 
 Every MDI glyph is extracted to a local cache, then only the names
-found in Rust sources (plus ALWAYS_INCLUDE) are emitted into
+declared in crates/ui/src/icons.rs are emitted into
 assets/icons/mdi. The build embeds only that small, tree-shaken set.
 
 Usage:
@@ -26,27 +25,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ICON_DIR = ROOT / "assets" / "icons" / "mdi"
 ALL_ICON_DIR = ROOT / "assets" / "icons" / "mdi-all"
-SOURCE_DIRS = (ROOT / "crates" / "ui" / "src",)
+ICON_SOURCE = ROOT / "crates" / "ui" / "src" / "icons.rs"
 
 MDI_VERSION = "7.4.47"
 MDI_TARBALL = f"https://registry.npmjs.org/@mdi/js/-/js-{MDI_VERSION}.tgz"
 MDI_LICENSE = f"https://cdn.jsdelivr.net/npm/@mdi/js@{MDI_VERSION}/LICENSE"
-
-# Names that cannot be found by the source scan, or that must fail
-# loudly when mistyped. Mirrors the semantic consts in
-# crates/ui/src/icons.rs; keep the two in sync when adding an icon.
-ALWAYS_INCLUDE: list[str] = [
-    "wifi-off", "wifi-strength1", "wifi-strength2", "wifi-strength3",
-    "wifi-strength4", "wifi", "lan-connect", "qrcode-scan", "link-off",
-    "lock", "bluetooth", "bluetooth-off", "bluetooth-connect",
-    "headphones", "cellphone", "mouse", "speaker", "volume-mute",
-    "volume-low", "volume-medium", "volume-high", "headset", "monitor",
-    "car", "camera", "microphone", "microphone-off", "logout", "power",
-    "restart", "battery10", "battery20", "battery30", "battery40",
-    "battery50", "battery60", "battery70", "battery80", "battery90",
-    "battery", "check", "close", "chevron-left", "chevron-right",
-]
-
 
 def fetch(url: str) -> bytes:
     request = urllib.request.Request(
@@ -68,23 +51,16 @@ def parse_mdi(source: str) -> dict[str, str]:
     return paths
 
 
-def source_text() -> str:
-    """All Rust source text, used to discover icon names in literals."""
-    chunks = []
-    for directory in SOURCE_DIRS:
-        for path in directory.rglob("*"):
-            if path.is_file() and path.suffix == ".rs":
-                chunks.append(path.read_text(encoding="utf-8", errors="ignore"))
-    return "\n".join(chunks)
-
-
-def used_icon_names(available: set[str]) -> set[str]:
-    # Quoted literals only, and only under crates/ui/src: the bare-token
-    # scan Aperture uses also catches English words in comments/docs
-    # ("pizza", "home", ...) that happen to be MDI names. We embed only
-    # icons actually referenced from painting code.
-    tokens = set(re.findall(r'"([a-z][a-z0-9]*(?:-[a-z0-9]+)*)"', source_text()))
-    return (tokens & available) | set(ALWAYS_INCLUDE)
+def used_icon_names() -> set[str]:
+    """Only semantic icon constants, never UI IDs or device class names."""
+    names = set(re.findall(
+        r'^pub const [A-Z0-9_]+: &str = "([^"]+)";',
+        ICON_SOURCE.read_text(encoding="utf-8"),
+        re.MULTILINE,
+    ))
+    if not names:
+        raise SystemExit("No MDI constants found in crates/ui/src/icons.rs")
+    return names
 
 
 def write_svg(path: Path, data: str) -> None:
@@ -106,11 +82,12 @@ def vendor_icons() -> None:
     finally:
         archive.close()
 
-    missing = [name for name in ALWAYS_INCLUDE if name not in paths]
+    selected = used_icon_names()
+    missing = selected - paths.keys()
     if missing:
         raise SystemExit(
             "Unknown MDI icon(s): " + ", ".join(sorted(missing)) +
-            "\nAdd a valid name to ALWAYS_INCLUDE or remove the typo."
+            "\nCheck the constants in crates/ui/src/icons.rs."
         )
 
     # Cache every glyph locally; nothing here is embedded by the build.
@@ -121,7 +98,6 @@ def vendor_icons() -> None:
         write_svg(ALL_ICON_DIR / f"{name}.svg", data)
 
     # Tree-shake: only names referenced by the source are embedded.
-    selected = used_icon_names(set(paths))
     ICON_DIR.mkdir(parents=True, exist_ok=True)
     for old in ICON_DIR.glob("*.svg"):
         old.unlink()
@@ -135,10 +111,9 @@ def vendor_icons() -> None:
         f"- Package: `@mdi/js` {MDI_VERSION}\n"
         "- License: Pictogrammers Free License (see `LICENSE`)\n"
         f"- Full cache: {len(paths)} glyphs in `assets/icons/mdi-all/`\n"
-        f"- Embedded icons: {len(selected)} (source scan + ALWAYS_INCLUDE)\n\n"
-        "Regenerate with `python3 scripts/fetch-assets.py`. Both icon\n"
-        "directories are git-ignored in Aperture; zerodyne is a\n"
-        "git-ignored working copy as a whole.\n",
+        f"- Embedded icons: {len(selected)} (declared in `crates/ui/src/icons.rs`)\n\n"
+        "Regenerate with `python3 scripts/fetch-assets.py`. The build embeds\n"
+        "only tracked SVGs in this directory. The full cache is local.\n",
         encoding="utf-8",
     )
     print(f"  {len(paths)} glyphs cached; {len(selected)} used -> {ICON_DIR.relative_to(ROOT)}")

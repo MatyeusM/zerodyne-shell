@@ -7,7 +7,7 @@ use egui::{Align2, Color32, FontId, Id, Painter, Pos2, Rect, Sense, Stroke, Ui, 
 
 use super::ShellApp;
 use crate::shapes;
-use crate::theme::{FONT_SM, SPACE_XS, mono, text};
+use crate::theme::{FONT_BODY, SPACE_XS, text};
 
 pub fn icon(
     app: &mut ShellApp,
@@ -127,9 +127,9 @@ pub fn wrapped_height(painter: &Painter, width: f32, text: &str, font: &FontId) 
     painter.layout_job(job).size().y
 }
 
-/// Section label: Rajdhani 14, caller supplies the muted colour.
+/// Section label: Rajdhani 16, caller supplies the muted colour.
 pub fn section_label(painter: &Painter, x: f32, y_center: f32, label: &str, color: Color32) {
-    text_left(painter, x, y_center, label, &text(FONT_SM), color);
+    text_left(painter, x, y_center, label, &text(FONT_BODY), color);
 }
 
 /// Outcome of one `AudioSlider` frame.

@@ -1,5 +1,13 @@
 use super::*;
 
+const AUDIO_INSET: f32 = crate::theme::SPACE_MD;
+const ICON_GAP: f32 = SPACE_SM / 2.0;
+
+fn percentage_width(painter: &egui::Painter, font: &egui::FontId) -> f32 {
+    // Reserve three wide digits so the mic hit target stays fixed during volume changes.
+    shapes::text_width(painter, "888%", font).ceil()
+}
+
 /// Sum MouseWheel deltas (in notches) seen this frame by `ui`.
 fn wheel_notches(ui: &Ui) -> f32 {
     ui.input(|input| {
@@ -77,21 +85,21 @@ pub fn paint_audio(app: &mut ShellApp, ui: &mut Ui, clock_rect: Rect, bar: Rect)
     } else {
         "--".to_string()
     };
-    let pct_font = mono(FONT_SM);
-    let pct_w = shapes::text_width(&painter, &pct_text, &pct_font);
-    let mut group_w = pct_w + SPACE_XS + ICON_SIZE + SPACE_XS + ICON_SIZE;
+    let pct_font = text(BAR_FONT_SIZE);
+    let pct_w = percentage_width(&painter, &pct_font);
+    let mut group_w = pct_w + ICON_GAP + ICON_SIZE + ICON_GAP + ICON_SIZE;
     if sink_bt {
         group_w += ICON_SIZE - 2.0; // badge overlaps the device glyph by 2px
     }
-    let inner_x = segment.min.x + 2.0 * SPACE_SM;
-    let inner_w = BAR_INDICATOR_WIDTH - 4.0 * SPACE_SM;
-    let group_x = inner_x + (inner_w - group_w) / 2.0;
+    let inner_x = segment.min.x + AUDIO_INSET;
+    let inner_w = BAR_INDICATOR_WIDTH - 2.0 * AUDIO_INSET;
+    let group_x = (inner_x + (inner_w - group_w) / 2.0).round();
     let mic_box_left = group_x
         + pct_w
-        + SPACE_XS
+        + ICON_GAP
         + ICON_SIZE
         + if sink_bt { ICON_SIZE - 2.0 } else { 0.0 }
-        + SPACE_XS;
+        + ICON_GAP;
     let mic_zone = Rect::from_min_size(
         pos2(mic_box_left, segment.min.y),
         vec2(segment.max.x - mic_box_left, BAR_HEIGHT),
@@ -150,7 +158,7 @@ pub fn paint_audio(app: &mut ShellApp, ui: &mut Ui, clock_rect: Rect, bar: Rect)
         app.open_audio = !app.open_audio;
     }
 
-    // Content: centred group inside 24px insets (layout computed
+    // Content: centred group inside 16px insets (layout computed
     // above for the click zones).
     let mut x = group_x;
     let cy = segment.center().y;
@@ -163,8 +171,8 @@ pub fn paint_audio(app: &mut ShellApp, ui: &mut Ui, clock_rect: Rect, bar: Rect)
         palette.text
     };
     let pct_color = if out_muted { palette.muted } else { out_color };
-    text_left(&painter, x, cy, &pct_text, &pct_font, pct_color);
-    x += pct_w + SPACE_XS;
+    text_right(&painter, x + pct_w, cy, &pct_text, &pct_font, pct_color);
+    x += pct_w + ICON_GAP;
 
     // out_muted already folds in "disconnected", matching the QML
     // audioDeviceGlyph(cls, pct, outMuted) call (mute short-circuits).
@@ -190,7 +198,7 @@ pub fn paint_audio(app: &mut ShellApp, ui: &mut Ui, clock_rect: Rect, bar: Rect)
         );
         x += ICON_SIZE;
     }
-    x += SPACE_XS;
+    x += ICON_GAP;
     let mic_color = if !source_present || input_muted {
         palette.muted
     } else if mic_hover {
@@ -208,4 +216,29 @@ pub fn paint_audio(app: &mut ShellApp, ui: &mut Ui, clock_rect: Rect, bar: Rect)
         mic_color,
     );
     segment
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rajdhani_percentages_fit_without_moving_the_mic() {
+        for scale in [1.0, 1.25, 1.5, 2.0] {
+            let ctx = egui::Context::default();
+            crate::fonts::install(&ctx);
+            ctx.set_pixels_per_point(scale);
+            let mut output = ctx.run_ui(Default::default(), |ui| {
+                let font = text(BAR_FONT_SIZE);
+                let width = |s: &str| shapes::text_width(ui.painter(), s, &font);
+                let slot = percentage_width(ui.painter(), &font);
+                for pct in 0..=150 {
+                    assert!(width(&format!("{pct}%")) <= slot, "{pct}% at {scale}x");
+                }
+                let group = slot + ICON_GAP * 2.0 + ICON_SIZE * 3.0 - 2.0;
+                assert!(group <= BAR_INDICATOR_WIDTH - 2.0 * AUDIO_INSET);
+            });
+            output.textures_delta.clear();
+        }
+    }
 }

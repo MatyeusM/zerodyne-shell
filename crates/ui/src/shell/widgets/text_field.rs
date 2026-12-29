@@ -9,7 +9,7 @@ pub struct TextFieldOutcome {
 
 /// QML `TextField` via the Aperture recipe: a borderless egui
 /// `TextEdit` hosted in a centred-line child Ui, manual fill behind
-/// it (altSurface, hover surface), mono 14 text, muted placeholder,
+/// it (altSurface, hover surface), Rajdhani Bold 16 text, muted placeholder,
 /// primary selection (from `Tokens::apply` visuals). Password mode
 /// uses egui's `•` echo (QML used `●`; egui's is fixed).
 #[allow(clippy::too_many_arguments)]
@@ -38,7 +38,7 @@ pub fn text_field(
 
     // Host the TextEdit in a vertically centred line rect (the
     // Aperture `centered_line_rect` trick) so text sits mid-field.
-    let font = mono(FONT_SM);
+    let font = text(FONT_BODY);
     let line_h = painter
         .layout_no_wrap("Ag".to_string(), font.clone(), Color32::WHITE)
         .size()
@@ -87,10 +87,10 @@ pub fn text_field(
     }
 }
 
-/// Height of one Rajdhani 14 label line (rows are label + padding).
+/// Height of one Rajdhani 16 label line (rows are label + padding).
 pub fn label_height(painter: &Painter) -> f32 {
     painter
-        .layout_no_wrap("Ag".to_string(), text(FONT_SM), Color32::WHITE)
+        .layout_no_wrap("Ag".to_string(), text(FONT_BODY), Color32::WHITE)
         .size()
         .y
 }

@@ -7,17 +7,20 @@
 use egui::{PointerButton, Rect, Sense, Ui, pos2, vec2};
 
 use super::ShellApp;
-use super::bar::{BAR_HEIGHT, CHAMFER_CUT};
+use super::bar::{BAR_FONT_SIZE, BAR_HEIGHT, CHAMFER_CUT};
 use super::border::{CornerCuts, Sides, fill_panel, panel_border};
-use super::widgets::{icon, text_left};
+use super::widgets::{icon, text_right};
 use crate::icons;
 use crate::shapes;
-use crate::theme::{BAR_INDICATOR_WIDTH, FONT_SM, SPACE_SM, SPACE_XS, mono};
+use crate::theme::{BAR_INDICATOR_WIDTH, SPACE_SM, SPACE_XS, text};
 
-/// Bar glyph paint size: nominal QML box is 20px, but the old font
-/// Icon ink-normalised to ~72%; MDI at 16px matches the old optics
-/// (BT/WLAN symbols verified against QML screenshots).
-const ICON_SIZE: f32 = 16.0;
+// Target 16 px of visible ink. Reserve extra room for viewBox padding
+// without changing the icon scale in panels or the tray hit areas.
+const TRAY_SIZE: f32 = BAR_FONT_SIZE + 2.0;
+const ICON_SIZE: f32 = BAR_FONT_SIZE + 4.0;
+const LINK_SIZE: f32 = BAR_FONT_SIZE + 2.0;
+const GAUGE_SIZE: f32 = BAR_FONT_SIZE + 2.0;
+const POWER_SIZE: f32 = BAR_FONT_SIZE + 6.0;
 
 mod audio;
 pub use audio::paint_audio;
@@ -100,7 +103,7 @@ pub fn paint_connectivity(app: &mut ShellApp, ui: &mut Ui, clock_rect: Rect, bar
         &painter,
         wifi_icon,
         wifi_rect.center(),
-        ICON_SIZE,
+        LINK_SIZE,
         wifi_color,
     );
 
@@ -175,7 +178,7 @@ pub fn paint_performance(app: &mut ShellApp, ui: &mut Ui, right_edge: f32, bar: 
         &ui.painter().clone(),
         &icons::performance_icon(if connected { top_pct } else { 0.0 }),
         segment.center(),
-        18.0,
+        GAUGE_SIZE,
         color,
     );
     if resp.clicked() {
@@ -234,7 +237,7 @@ pub fn paint_power(app: &mut ShellApp, ui: &mut Ui, bar: Rect) -> Rect {
         &ui.painter().clone(),
         icons::POWER_SHUTDOWN,
         segment.center(),
-        20.0, // bar power glyph runs +4px over the other bar glyphs
+        POWER_SIZE,
         color,
     );
     if resp.clicked() {

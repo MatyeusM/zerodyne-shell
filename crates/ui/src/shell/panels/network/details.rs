@@ -20,8 +20,8 @@ pub(super) fn paint_hero(
         app,
         &painter,
         icons::link_icon(link_type, signal_pct as f32),
-        pos2(x + 12.0, cy),
-        24.0,
+        pos2(x + ICON_HEADER / 2.0, cy),
+        ICON_HEADER,
         palette.primary,
     );
     let title = link
@@ -32,13 +32,13 @@ pub(super) fn paint_hero(
         .as_ref()
         .map(|l| l.subtitle())
         .unwrap_or_else(|| "no route".to_string());
-    let label_x = x + 24.0 + SPACE_SM;
-    let title_font = text(FONT_SM);
+    let label_x = x + ICON_HEADER + SPACE_SM;
+    let title_font = text(FONT_HEADING);
     let title_h = painter
         .layout_no_wrap("Ag".to_string(), title_font.clone(), palette.text)
         .size()
         .y;
-    let sub_font = mono_regular(FONT_XS);
+    let sub_font = text_medium(FONT_DETAIL);
     let sub_h = painter
         .layout_no_wrap("Ag".to_string(), sub_font.clone(), palette.muted)
         .size()
@@ -83,7 +83,14 @@ pub(super) fn paint_hero(
     } else {
         palette.text
     };
-    icon(app, &painter, icons::QR, qr_rect.center(), 20.0, qr_color);
+    icon(
+        app,
+        &painter,
+        icons::QR,
+        qr_rect.center(),
+        ICON_ACTION,
+        qr_color,
+    );
     if qr_resp.clicked() {
         app.open_qr = true;
         app.open_network = false;
@@ -105,7 +112,7 @@ pub(super) fn paint_hero(
             &painter,
             icons::WIFI_OFF,
             disc_rect.center(),
-            20.0,
+            ICON_ACTION,
             disc_color,
         );
         if disc_resp.clicked()
@@ -121,6 +128,7 @@ pub(super) fn paint_stats(
     painter: &egui::Painter,
     x: f32,
     y: f32,
+    inner_w: f32,
     link: &LinkView,
 ) {
     let palette = app.tokens.palette;
@@ -159,8 +167,8 @@ pub(super) fn paint_stats(
             false,
         ),
     ];
-    let label_font = text(FONT_XS);
-    let value_font = mono_regular(FONT_XS);
+    let label_font = text(FONT_DETAIL);
+    let value_font = text_medium(FONT_DETAIL);
     let row_h = painter
         .layout_no_wrap("Ag".to_string(), value_font.clone(), palette.text)
         .size()
@@ -181,8 +189,10 @@ pub(super) fn paint_stats(
             .fold(0.0, f32::max)
     };
     let w_label0 = col([0, 2, 4, 6], true);
-    let w_value0 = col([0, 2, 4, 6], false).max(text_w("100.000 Mb/s", &value_font));
+    let w_value0 = col([0, 2, 4, 6], false).max(text_w("888.888 Mb/s", &value_font));
     let w_label1 = col([1, 3, 5, 7], true);
+    let available = (inner_w - w_label0 - w_label1 - 3.0 * SPACE_MD).max(0.0);
+    let w_value0 = w_value0.min(available / 2.0);
     let x0 = x;
     let x1 = x0 + w_label0 + SPACE_MD;
     let x2 = x1 + w_value0 + SPACE_MD;
@@ -206,7 +216,20 @@ pub(super) fn paint_stats(
         } else {
             palette.text
         };
-        text_left(painter, xs[pair_col * 2 + 1], cy, value, &value_font, color);
+        let width = if pair_col == 0 {
+            w_value0
+        } else {
+            available - w_value0
+        };
+        let value = crate::shapes::elide_right(painter, value, &value_font, width);
+        text_left(
+            painter,
+            xs[pair_col * 2 + 1],
+            cy,
+            &value,
+            &value_font,
+            color,
+        );
     }
     let _ = (pos2, vec2, SPACE_XS);
 }
@@ -223,7 +246,7 @@ pub(super) fn paint_band(
     let painter = ui.painter().clone();
     let palette = app.tokens.palette;
     section_label(&painter, x, y + label_h / 2.0, "Band", palette.muted);
-    let font = text(FONT_SM);
+    let font = text(FONT_BODY);
     let mut options: Vec<String> = vec!["auto".to_string()];
     options.extend(band.available.iter().cloned());
     let labels: Vec<String> = options

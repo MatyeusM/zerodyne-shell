@@ -12,17 +12,18 @@ use crate::shell::ShellApp;
 use crate::shell::model::WifiNetwork;
 use crate::shell::widgets::{icon, text_center, text_field, text_field_id, text_left};
 use crate::shell::worker::ExecTag;
-use crate::theme::{FONT_SM, SPACE_SM, SPACE_XS, text};
+use crate::theme::{FONT_BODY, ICON_ACTION, SPACE_SM, SPACE_XS, text};
 
 const PROMPT_H: f32 = 40.0;
 const PROMPT_GAP: f32 = 4.0;
 
 fn main_row_h(painter: &Painter) -> f32 {
-    painter
-        .layout_no_wrap("Ag".to_string(), text(FONT_SM), egui::Color32::WHITE)
+    (painter
+        .layout_no_wrap("Ag".to_string(), text(FONT_BODY), egui::Color32::WHITE)
         .size()
         .y
-        + SPACE_XS
+        + SPACE_XS)
+        .max(crate::theme::ROW_SINGLE)
 }
 
 pub fn content_height(app: &ShellApp, painter: &Painter) -> f32 {
@@ -137,14 +138,14 @@ fn paint_row(app: &mut ShellApp, ui: &mut Ui, painter: &Painter, rect: Rect, net
     let mut cursor = rect.max.x - SPACE_SM;
     let mut lock_cx: Option<f32> = None;
     if secured {
-        lock_cx = Some(cursor - 7.0);
-        cursor -= 14.0 + SPACE_XS;
+        lock_cx = Some(cursor - ICON_ACTION / 2.0);
+        cursor -= ICON_ACTION + SPACE_XS;
     }
     let mut forget_resp: Option<egui::Response> = None;
     let mut forget_cx: Option<f32> = None;
     if net.known && !net.in_use {
-        forget_cx = Some(cursor - 8.0);
-        cursor -= 16.0 + SPACE_XS;
+        forget_cx = Some(cursor - ICON_ACTION / 2.0);
+        cursor -= ICON_ACTION + SPACE_XS;
         let frect = Rect::from_center_size(pos2(forget_cx.unwrap(), cy), vec2(24.0, 24.0));
         forget_resp = Some(
             ui.interact(
@@ -160,18 +161,25 @@ fn paint_row(app: &mut ShellApp, ui: &mut Ui, painter: &Painter, rect: Rect, net
         app,
         painter,
         icons::link_icon("wifi", net.signal as f32),
-        pos2(rect.min.x + 7.0, cy),
-        14.0,
+        pos2(rect.min.x + ICON_ACTION / 2.0, cy),
+        ICON_ACTION,
         main_color,
     );
-    let font = text(FONT_SM);
-    let label_x = rect.min.x + 14.0 + SPACE_XS;
+    let font = text(FONT_BODY);
+    let label_x = rect.min.x + ICON_ACTION + SPACE_XS;
     let avail = (cursor - label_x).max(0.0);
     let label = shapes::elide_right(painter, &net.ssid, &font, avail);
     text_left(painter, label_x, cy, &label, &font, main_color);
 
     if let Some(cx) = lock_cx {
-        icon(app, painter, icons::LOCK, pos2(cx, cy), 14.0, palette.muted);
+        icon(
+            app,
+            painter,
+            icons::LOCK,
+            pos2(cx, cy),
+            ICON_ACTION,
+            palette.muted,
+        );
     }
     if let Some(cx) = forget_cx {
         let color = if forget_resp.as_ref().is_some_and(|r| r.hovered()) {
@@ -179,7 +187,14 @@ fn paint_row(app: &mut ShellApp, ui: &mut Ui, painter: &Painter, rect: Rect, net
         } else {
             palette.muted
         };
-        icon(app, painter, icons::FORGET, pos2(cx, cy), 16.0, color);
+        icon(
+            app,
+            painter,
+            icons::FORGET,
+            pos2(cx, cy),
+            ICON_ACTION,
+            color,
+        );
         if forget_resp.as_ref().is_some_and(|r| r.clicked())
             && app.request_exec(
                 ExecTag::NetworkForget {
@@ -246,7 +261,7 @@ fn paint_prompt(app: &mut ShellApp, ui: &mut Ui, painter: &Painter, rect: Rect) 
         true,
     );
 
-    let font = text(FONT_SM);
+    let font = text(FONT_BODY);
     let join_w = shapes::text_width(painter, "Join", &font) + 2.0 * SPACE_SM;
     let join_rect = Rect::from_min_size(
         pos2(field_rect.max.x + SPACE_XS, rect.min.y),

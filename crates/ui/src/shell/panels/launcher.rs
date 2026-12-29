@@ -15,11 +15,13 @@ use crate::shell::border::CornerCuts;
 use crate::shell::widgets::{
     paint_wrapped, rasterize_svg, text_center, text_field, text_field_id, text_left, wrapped_height,
 };
-use crate::theme::{FONT_SM, FONT_XS, SPACE_MD, SPACE_SM, SPACE_XS, mono, text, text_regular};
+use crate::theme::{
+    FONT_BODY, FONT_DETAIL, ICON_APP, SPACE_MD, SPACE_SM, SPACE_XS, text, text_medium,
+};
 
 const CARD_W: f32 = 576.0;
 const PADDING: f32 = SPACE_MD;
-const ROW_H: f32 = 48.0;
+const ROW_H: f32 = crate::theme::ROW_DOUBLE;
 const ROWS: usize = 10;
 
 pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
@@ -35,7 +37,7 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
         return;
     }
 
-    let field_font = mono(FONT_SM);
+    let field_font = text(FONT_BODY);
     let field_line_h = painter
         .layout_no_wrap("Ag".to_string(), field_font.clone(), palette.text)
         .size()
@@ -144,7 +146,7 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
 
     if results.is_empty() {
         let msg = "No matching application";
-        let font = text(FONT_SM);
+        let font = text(FONT_BODY);
         let h = wrapped_height(&painter, content_w, msg, &font);
         let area = Rect::from_min_size(pos2(content_x, rows_top), vec2(content_w, rows_h));
         text_center(
@@ -165,8 +167,10 @@ fn paint_row(app: &mut ShellApp, ui: &mut Ui, rect: Rect, entry: &DesktopEntry, 
     let painter = ui.painter().clone();
     let palette = app.tokens.palette;
     let cy = rect.center().y;
-    let icon_rect =
-        Rect::from_center_size(pos2(rect.min.x + SPACE_SM + 12.0, cy), vec2(24.0, 24.0));
+    let icon_rect = Rect::from_center_size(
+        pos2(rect.min.x + SPACE_SM + ICON_APP / 2.0, cy),
+        egui::Vec2::splat(ICON_APP),
+    );
     if let Some(texture) = icon_texture(app, ui.ctx(), entry) {
         painter.image(
             texture,
@@ -176,7 +180,7 @@ fn paint_row(app: &mut ShellApp, ui: &mut Ui, rect: Rect, entry: &DesktopEntry, 
         );
     }
     let name_x = icon_rect.max.x + SPACE_XS;
-    let name_font = text(FONT_SM);
+    let name_font = text(FONT_BODY);
     let name_color = if selected {
         palette.primary
     } else {
@@ -186,12 +190,12 @@ fn paint_row(app: &mut ShellApp, ui: &mut Ui, rect: Rect, entry: &DesktopEntry, 
         .layout_no_wrap("Ag".to_string(), name_font.clone(), palette.text)
         .size()
         .y;
-    let avail = (rect.max.x - name_x).max(0.0);
+    let avail = (rect.max.x - SPACE_SM - name_x).max(0.0);
     let name = crate::shapes::elide_right(&painter, &entry.name, &name_font, avail);
     if entry.comment.is_empty() {
         text_left(&painter, name_x, cy, &name, &name_font, name_color);
     } else {
-        let comment_font = text_regular(FONT_XS);
+        let comment_font = text_medium(FONT_DETAIL);
         let comment_h = painter
             .layout_no_wrap("Ag".to_string(), comment_font.clone(), palette.muted)
             .size()
@@ -216,7 +220,6 @@ fn paint_row(app: &mut ShellApp, ui: &mut Ui, rect: Rect, entry: &DesktopEntry, 
             palette.muted,
         );
     }
-    let _ = text_regular(FONT_SM);
 }
 
 fn launch_at(app: &mut ShellApp, results: &[DesktopEntry], index: usize) {

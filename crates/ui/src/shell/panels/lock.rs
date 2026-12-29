@@ -13,7 +13,7 @@ use crate::shell::ShellApp;
 use crate::shell::widgets::text_center;
 use crate::shell::worker::spawn_pam;
 use crate::theme::{
-    FONT_SM, LOCK_DATE, LOCK_DAY, LOCK_HEADER_WIDTH, LOCK_TIME, SPACE_LG, SPACE_MD, SPACE_SM, mono,
+    FONT_BODY, LOCK_DATE, LOCK_DAY, LOCK_HEADER_WIDTH, LOCK_TIME, SPACE_LG, SPACE_MD, SPACE_SM,
     text,
 };
 
@@ -111,7 +111,7 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, rect: Rect, main: bool) {
     paint_field(app, ui, field_rect, true);
 
     if let Some(failure) = &app.lock_failure {
-        let fail_font = text(FONT_SM);
+        let fail_font = text(FONT_BODY);
         let y = field_rect.max.y + SPACE_SM;
         text_center(
             &painter,
@@ -190,21 +190,20 @@ fn paint_field(app: &mut ShellApp, ui: &mut Ui, rect: Rect, main: bool) {
                 palette.alt_surface
             },
         );
-        let font = mono(FONT_SM);
-        let dot_advance = crate::shapes::text_width(&painter, "●", &font);
-        let spacing = dot_advance * 0.33;
-        let count = app.lock_password.chars().count();
-        let total = count as f32 * dot_advance + (count.saturating_sub(1) as f32) * spacing;
-        let mut x = rect.center().x - total / 2.0;
-        for _ in 0..count {
-            painter.text(
-                pos2(x, rect.center().y),
-                egui::Align2::LEFT_CENTER,
-                "●",
-                font.clone(),
+        // A geometric mask keeps dot spacing independent of font coverage.
+        let step = 10.0;
+        let count = app
+            .lock_password
+            .chars()
+            .count()
+            .min((rect.width() / step) as usize);
+        let first = rect.center().x - count.saturating_sub(1) as f32 * step / 2.0;
+        for i in 0..count {
+            painter.circle_filled(
+                pos2(first + i as f32 * step, rect.center().y),
+                3.5,
                 palette.text,
             );
-            x += dot_advance + spacing;
         }
     }
 }

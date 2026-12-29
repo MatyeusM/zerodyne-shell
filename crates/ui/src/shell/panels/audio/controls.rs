@@ -72,7 +72,7 @@ pub(super) fn paint_device_list(
             rect.min.x,
             rect.center().y,
             empty_text,
-            &text(FONT_SM),
+            &text(FONT_BODY),
             palette.muted,
         );
         return;
@@ -117,16 +117,16 @@ pub(super) fn paint_device_list(
                 app,
                 painter,
                 icon_name,
-                pos2(row_rect.min.x + SPACE_SM + 10.0, cy),
-                20.0,
+                pos2(row_rect.min.x + SPACE_SM + ICON_DEVICE / 2.0, cy),
+                ICON_DEVICE,
                 color,
             );
             let font = if is_default {
-                text(FONT_SM)
+                text(FONT_BODY)
             } else {
-                text_regular(FONT_SM)
+                text_medium(FONT_BODY)
             };
-            let label_x = row_rect.min.x + SPACE_SM + 20.0 + SPACE_XS;
+            let label_x = row_rect.min.x + SPACE_SM + ICON_DEVICE + SPACE_XS;
             let label = crate::shapes::elide_right(
                 painter,
                 &name,

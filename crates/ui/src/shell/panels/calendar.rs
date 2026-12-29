@@ -9,7 +9,7 @@ use super::{CARD_BORDER, CHAMFER, PANEL_TOP, card_frame, inner};
 use crate::shell::ShellApp;
 use crate::shell::border::CornerCuts;
 use crate::shell::widgets::text_center;
-use crate::theme::{FONT_BASE, FONT_XS, SPACE_MD, SPACE_SM, mono_regular, text};
+use crate::theme::{FONT_BODY, FONT_DETAIL, FONT_HEADING, SPACE_MD, SPACE_SM, text, text_medium};
 
 const CELL: f32 = 32.0;
 const CELL_GAP: f32 = 4.0;
@@ -25,7 +25,7 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
     let now = clock::now();
     let grid_w = COLS as f32 * CELL + (COLS - 1) as f32 * CELL_GAP;
     let card_w = grid_w + 2.0 * SPACE_MD;
-    let title_font = text(FONT_BASE);
+    let title_font = text(FONT_HEADING);
     let title = format!(
         "{} {}",
         clock::MONTH_NAMES[(now.month - 1) as usize],
@@ -35,7 +35,7 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
         .layout_no_wrap(title.clone(), title_font.clone(), palette.text)
         .size()
         .y;
-    let header_font = mono_regular(FONT_XS);
+    let header_font = text_medium(FONT_DETAIL);
     let header_h = painter
         .layout_no_wrap("S".to_string(), header_font.clone(), palette.text)
         .size()
@@ -78,7 +78,7 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
 
     let first_weekday = clock::weekday_of(now.year, now.month, 1) as usize;
     let dim = clock::days_in_month(now.year, now.month);
-    let day_font = mono_regular(FONT_XS);
+    let day_font = text(FONT_BODY);
     for index in 0..CELLS {
         let col = index % COLS;
         let row = index / COLS;

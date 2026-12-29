@@ -11,8 +11,9 @@ use egui::{Align2, Color32, FontId, Id, Painter, Rect, Sense, Ui, pos2, vec2};
 use super::ShellApp;
 use super::border::{CornerCuts, Sides, fill_panel, panel_border};
 use crate::shapes;
-use crate::theme::{FONT_BASE, SPACE_LG, SPACE_SM, SPACE_XS, SPACE_XXS, text};
+use crate::theme::{SPACE_LG, SPACE_SM, SPACE_XS, SPACE_XXS, text};
 
+pub const BAR_FONT_SIZE: f32 = crate::theme::FONT_BODY;
 pub const BAR_HEIGHT: f32 = SPACE_LG; // 32
 pub const CHAMFER_CUT: f32 = SPACE_SM; // 12
 
@@ -57,7 +58,7 @@ pub fn tray_width(app: &ShellApp) -> f32 {
 }
 
 fn clock_geometry(painter: &egui::Painter, bar: Rect) -> Rect {
-    let font = text(FONT_BASE);
+    let font = text(BAR_FONT_SIZE);
     let measured = shapes::text_width(painter, "00:00", &font);
     let width = measured + 2.0 * SPACE_LG;
     Rect::from_min_size(
@@ -137,7 +138,7 @@ fn paint_workspaces(app: &mut ShellApp, ui: &mut Ui, painter: &Painter, bar: Rec
         Sides::NO_TOP_LEFT,
         palette.primary,
     );
-    let font = text(FONT_BASE);
+    let font = text(BAR_FONT_SIZE);
     for (index, id) in ids.iter().enumerate() {
         let brect = Rect::from_min_size(
             pos2(
@@ -178,7 +179,7 @@ fn paint_workspaces(app: &mut ShellApp, ui: &mut Ui, painter: &Painter, bar: Rec
 
 fn paint_clock(app: &mut ShellApp, ui: &mut Ui, painter: &Painter, bar: Rect) -> Rect {
     let palette = app.tokens.palette;
-    let font = text(FONT_BASE);
+    let font = text(BAR_FONT_SIZE);
     let now = zerodyne_core::clock::now();
     let time_text = format!("{:02}:{:02}", now.hour, now.minute);
     // Stable width from the widest-case sample, as in DateClock.qml.

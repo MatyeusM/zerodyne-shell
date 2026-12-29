@@ -14,10 +14,8 @@ mod generated {
 
 pub use generated::ICON_NAMES;
 
-/// Semantic shell icons as MDI names (the former Nerd Font glyphs of
-/// `services/Zerodyne.qml`, re-homed to aperture's curated SVG set).
-/// Every name is a literal here so `scripts/fetch-assets.py` embeds
-/// exactly the icons referenced in source — nothing more.
+/// MDI names extracted from `@mdi/js` by `scripts/fetch-assets.py`.
+/// Keep each icon declaration a literal so generation stays deterministic.
 pub const WIFI_OFF: &str = "wifi-off";
 pub const WIFI_STRENGTH_1: &str = "wifi-strength1";
 pub const WIFI_STRENGTH_2: &str = "wifi-strength2";
@@ -309,6 +307,24 @@ fn rasterize(ctx: &Context, name: &str, px: u32) -> Option<(TextureHandle, f32)>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn menu_chevrons_have_matching_centered_ink() {
+        let bounds = |name| {
+            let svg = generated::svg_for(name).unwrap();
+            let tree =
+                resvg::usvg::Tree::from_str(svg, &Default::default(), &Default::default()).unwrap();
+            tree.root().abs_bounding_box().unwrap()
+        };
+        let left = bounds(CHEVRON_LEFT);
+        let right = bounds(CHEVRON_RIGHT);
+        assert!((left.width() - right.width()).abs() < 0.01);
+        assert!((left.left() + right.right() - 24.0).abs() < 0.01);
+        for b in [left, right] {
+            assert_eq!(b.top(), 6.0);
+            assert_eq!(b.bottom(), 18.0);
+        }
+    }
 
     #[test]
     fn wifi_buckets_match_appearance() {
