@@ -158,7 +158,7 @@ pub fn paint_audio(app: &mut ShellApp, ui: &mut Ui, clock_rect: Rect, bar: Rect)
     let out_color = if out_muted {
         palette.muted
     } else if out_hover {
-        palette.secondary
+        palette.primary
     } else {
         palette.text
     };
@@ -194,7 +194,7 @@ pub fn paint_audio(app: &mut ShellApp, ui: &mut Ui, clock_rect: Rect, bar: Rect)
     let mic_color = if !source_present || input_muted {
         palette.muted
     } else if mic_hover {
-        palette.secondary
+        palette.primary
     } else {
         palette.text
     };

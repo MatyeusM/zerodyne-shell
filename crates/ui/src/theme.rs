@@ -7,7 +7,7 @@
 //! egui `Context` only) so it can later be extracted into the shared
 //! UI library with Aperture, whose `Tokens`/`Palette` shape this
 //! mirrors. Shell-specific additions over Aperture's palette:
-//! `secondary` (hover foreground) and `tertiary` (danger/loss).
+//! `warning` (high load) and `tertiary` (danger/loss).
 
 use egui::{Color32, Context, CornerRadius, FontFamily, FontId, Stroke, Visuals};
 
@@ -19,21 +19,21 @@ pub struct Palette {
     pub surface: Color32,
     pub alt_surface: Color32,
     pub primary: Color32,
-    pub secondary: Color32,
+    pub warning: Color32,
     pub tertiary: Color32,
     pub text: Color32,
     pub muted: Color32,
 }
 
 impl Palette {
-    /// `Theme.qml` defaults, verbatim.
+    /// The primary accent doubles as the hover foreground.
     pub fn shell() -> Self {
         Self {
             background: Color32::from_rgb(0x02, 0x03, 0x07),
             surface: Color32::from_rgb(0x09, 0x0B, 0x12),
             alt_surface: Color32::from_rgb(0x13, 0x16, 0x1D),
             primary: Color32::from_rgb(0x2B, 0xFD, 0xF4),
-            secondary: Color32::from_rgb(0xE7, 0xE8, 0x24),
+            warning: Color32::from_rgb(0xE7, 0xE8, 0x24),
             tertiary: Color32::from_rgb(0x9C, 0x11, 0x3F),
             text: Color32::from_rgb(0xDA, 0xDE, 0xE8),
             muted: Color32::from_rgb(0x8B, 0x8F, 0x99),
@@ -204,11 +204,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn shell_palette_matches_theme_qml() {
+    fn shell_palette_keeps_warning_separate_from_accent() {
         let p = Palette::shell();
         assert_eq!(p.background, Color32::from_rgb(0x02, 0x03, 0x07));
         assert_eq!(p.primary, Color32::from_rgb(0x2B, 0xFD, 0xF4));
-        assert_eq!(p.secondary, Color32::from_rgb(0xE7, 0xE8, 0x24));
+        assert_eq!(p.warning, Color32::from_rgb(0xE7, 0xE8, 0x24));
         assert_eq!(p.tertiary, Color32::from_rgb(0x9C, 0x11, 0x3F));
         assert_eq!(p.text, Color32::from_rgb(0xDA, 0xDE, 0xE8));
     }

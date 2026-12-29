@@ -79,7 +79,7 @@ pub(super) fn paint_hero(
         .interact(qr_rect, Id::unique("hero-qr"), Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let qr_color = if qr_resp.hovered() {
-        palette.secondary
+        palette.primary
     } else {
         palette.text
     };
@@ -96,7 +96,7 @@ pub(super) fn paint_hero(
             .interact(disc_rect, Id::unique("hero-disconnect"), Sense::click())
             .on_hover_cursor(egui::CursorIcon::PointingHand);
         let disc_color = if disc_resp.hovered() {
-            palette.secondary
+            palette.primary
         } else {
             palette.text
         };
@@ -254,10 +254,8 @@ pub(super) fn paint_band(
             )
             .on_hover_cursor(egui::CursorIcon::PointingHand);
         let selected = band.selected == *value;
-        let color = if selected {
+        let color = if selected || resp.hovered() {
             palette.primary
-        } else if resp.hovered() {
-            palette.secondary
         } else {
             palette.text
         };

@@ -166,7 +166,7 @@ fn paint_workspaces(app: &mut ShellApp, ui: &mut Ui, painter: &Painter, bar: Rec
             let (hovered, clicked) = (response.hovered(), response.clicked());
             response.on_hover_cursor(egui::CursorIcon::PointingHand);
             if hovered {
-                color = palette.secondary;
+                color = palette.primary;
             }
             if clicked && let Err(error) = zerodyne_core::hyprland::focus_workspace(*id) {
                 eprintln!("zerodyne: workspace focus failed: {error}");
@@ -184,12 +184,19 @@ fn paint_clock(app: &mut ShellApp, ui: &mut Ui, painter: &Painter, bar: Rect) ->
     // Stable width from the widest-case sample, as in DateClock.qml.
     let rect = clock_geometry(painter, bar);
     app.bar_rects.clock = rect;
+    let response = ui
+        .interact(rect, Id::unique("bar-clock"), Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
     fill_panel(
         painter,
         rect,
         CornerCuts::BOTTOM,
         CHAMFER_CUT,
-        palette.surface,
+        if response.hovered() {
+            palette.alt_surface
+        } else {
+            palette.surface
+        },
     );
     panel_border(
         painter,
@@ -200,20 +207,10 @@ fn paint_clock(app: &mut ShellApp, ui: &mut Ui, painter: &Painter, bar: Rect) ->
         Sides::NO_TOP,
         palette.primary,
     );
-    let response = ui
-        .interact(rect, Id::unique("bar-clock"), Sense::click())
-        .on_hover_cursor(egui::CursorIcon::PointingHand);
-    let (hovered, clicked) = (response.hovered(), response.clicked());
-    response.on_hover_cursor(egui::CursorIcon::PointingHand);
-    let color = if hovered {
-        palette.secondary
-    } else {
-        palette.primary
-    };
-    if clicked {
+    if response.clicked() {
         app.calendar_open = !app.calendar_open;
     }
-    centered_text(painter, rect, &time_text, &font, color);
+    centered_text(painter, rect, &time_text, &font, palette.primary);
     rect
 }
 

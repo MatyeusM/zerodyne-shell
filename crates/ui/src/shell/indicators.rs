@@ -70,7 +70,7 @@ pub fn paint_connectivity(app: &mut ShellApp, ui: &mut Ui, clock_rect: Rect, bar
     let bt_color = if !app.bt_powered {
         palette.muted
     } else if bt_resp.hovered() {
-        palette.secondary
+        palette.primary
     } else {
         palette.text
     };
@@ -91,7 +91,7 @@ pub fn paint_connectivity(app: &mut ShellApp, ui: &mut Ui, clock_rect: Rect, bar
     let wifi_color = if app.link.is_none() {
         palette.muted
     } else if wifi_resp.hovered() {
-        palette.secondary
+        palette.primary
     } else {
         palette.text
     };
@@ -160,22 +160,22 @@ pub fn paint_performance(app: &mut ShellApp, ui: &mut Ui, right_edge: f32, bar: 
     let hovered = resp.hovered();
     app.perf_tooltip = hovered && connected;
     let color = if hovered {
-        palette.secondary
+        palette.primary
     } else if !connected {
         palette.muted
     } else if top_pct >= 90.0 {
         palette.tertiary
     } else if top_pct >= 71.0 {
-        palette.secondary
+        palette.warning
     } else {
         palette.text
     };
     icon(
         app,
         &ui.painter().clone(),
-        icons::perf_battery_icon(top_pct),
+        &icons::performance_icon(if connected { top_pct } else { 0.0 }),
         segment.center(),
-        ICON_SIZE,
+        18.0,
         color,
     );
     if resp.clicked() {
@@ -225,7 +225,7 @@ pub fn paint_power(app: &mut ShellApp, ui: &mut Ui, bar: Rect) -> Rect {
         .interact(segment, egui::Id::unique("power-indicator"), Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let color = if resp.hovered() {
-        palette.secondary
+        palette.primary
     } else {
         palette.text
     };

@@ -88,10 +88,8 @@ pub(super) fn paint_row(app: &mut ShellApp, ui: &mut Ui, rect: Rect, proj: &Proj
         )
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let hovered = resp.hovered();
-    let main_color = if proj.connected {
+    let main_color = if proj.connected || hovered {
         palette.primary
-    } else if hovered {
-        palette.secondary
     } else {
         palette.text
     };
@@ -115,7 +113,7 @@ pub(super) fn paint_row(app: &mut ShellApp, ui: &mut Ui, rect: Rect, proj: &Proj
             )
             .on_hover_cursor(egui::CursorIcon::PointingHand);
         let color = if r.hovered() {
-            palette.secondary
+            palette.primary
         } else {
             palette.muted
         };
@@ -280,7 +278,7 @@ pub(super) fn paint_hero(app: &mut ShellApp, ui: &mut Ui, x: f32, y: f32, inner_
         let color = if busy {
             palette.muted
         } else if resp.hovered() {
-            palette.secondary
+            palette.primary
         } else {
             palette.text
         };

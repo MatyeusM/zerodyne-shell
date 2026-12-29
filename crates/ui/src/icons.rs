@@ -50,16 +50,6 @@ pub const MIC_OFF: &str = "microphone-off";
 pub const POWER_LOGOUT: &str = "logout";
 pub const POWER_SHUTDOWN: &str = "power";
 pub const POWER_RESTART: &str = "restart";
-pub const BATTERY_10: &str = "battery10";
-pub const BATTERY_20: &str = "battery20";
-pub const BATTERY_30: &str = "battery30";
-pub const BATTERY_40: &str = "battery40";
-pub const BATTERY_50: &str = "battery50";
-pub const BATTERY_60: &str = "battery60";
-pub const BATTERY_70: &str = "battery70";
-pub const BATTERY_80: &str = "battery80";
-pub const BATTERY_90: &str = "battery90";
-pub const BATTERY_FULL: &str = "battery";
 pub const CHECK: &str = "check";
 pub const CLOSE: &str = "close";
 pub const CHEVRON_LEFT: &str = "chevron-left";
@@ -164,31 +154,8 @@ pub fn audio_source_device_icon(cls: &str) -> &'static str {
     }
 }
 
-/// Load percentage -> battery-art icon (the performance indicator
-/// borrows the battery ladder for CPU/RAM/VRAM load).
-pub fn perf_battery_icon(pct: f32) -> &'static str {
-    if pct >= 100.0 {
-        BATTERY_FULL
-    } else if pct >= 90.0 {
-        BATTERY_90
-    } else if pct >= 80.0 {
-        BATTERY_80
-    } else if pct >= 70.0 {
-        BATTERY_70
-    } else if pct >= 60.0 {
-        BATTERY_60
-    } else if pct >= 50.0 {
-        BATTERY_50
-    } else if pct >= 40.0 {
-        BATTERY_40
-    } else if pct >= 30.0 {
-        BATTERY_30
-    } else if pct >= 20.0 {
-        BATTERY_20
-    } else {
-        BATTERY_10
-    }
-}
+mod gauge;
+pub(crate) use gauge::name as performance_icon;
 
 #[derive(Default)]
 pub struct IconCache {
@@ -297,7 +264,8 @@ impl IconCache {
 }
 
 fn rasterize(ctx: &Context, name: &str, px: u32) -> Option<(TextureHandle, f32)> {
-    let svg = generated::svg_for(name)?;
+    let gauge = gauge::svg(name);
+    let svg = gauge.as_deref().or_else(|| generated::svg_for(name))?;
     let tree = resvg::usvg::Tree::from_str(
         svg,
         &resvg::usvg::Options::default(),

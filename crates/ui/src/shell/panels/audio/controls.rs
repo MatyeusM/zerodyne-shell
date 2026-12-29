@@ -108,7 +108,7 @@ pub(super) fn paint_device_list(
                 .on_hover_cursor(egui::CursorIcon::PointingHand);
             let hovered = resp.hovered();
             let color = if hovered {
-                palette.secondary
+                palette.primary
             } else {
                 palette.text
             };

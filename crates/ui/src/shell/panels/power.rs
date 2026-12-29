@@ -81,7 +81,7 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
             )
             .on_hover_cursor(egui::CursorIcon::PointingHand);
         let color = if resp.hovered() && !busy {
-            palette.secondary
+            palette.primary
         } else {
             palette.text
         };

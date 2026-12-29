@@ -22,7 +22,7 @@ fn severity_color(pct: f64, palette: crate::theme::Palette) -> Color32 {
     if pct >= 90.0 {
         palette.tertiary
     } else if pct >= 71.0 {
-        palette.secondary
+        palette.warning
     } else {
         palette.primary
     }

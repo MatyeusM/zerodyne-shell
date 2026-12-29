@@ -127,10 +127,8 @@ fn paint_row(app: &mut ShellApp, ui: &mut Ui, painter: &Painter, rect: Rect, net
         None
     };
     let hovered = row_resp.as_ref().is_some_and(|r| r.hovered());
-    let main_color = if net.in_use {
+    let main_color = if net.in_use || hovered {
         palette.primary
-    } else if hovered {
-        palette.secondary
     } else {
         palette.text
     };
@@ -177,7 +175,7 @@ fn paint_row(app: &mut ShellApp, ui: &mut Ui, painter: &Painter, rect: Rect, net
     }
     if let Some(cx) = forget_cx {
         let color = if forget_resp.as_ref().is_some_and(|r| r.hovered()) {
-            palette.secondary
+            palette.primary
         } else {
             palette.muted
         };
@@ -294,7 +292,7 @@ fn paint_prompt(app: &mut ShellApp, ui: &mut Ui, painter: &Painter, rect: Rect) 
         .interact(cancel_rect, Id::unique("wifi-cancel"), Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let cancel_color = if cancel_resp.hovered() {
-        palette.secondary
+        palette.primary
     } else {
         palette.muted
     };
