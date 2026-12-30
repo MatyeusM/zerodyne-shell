@@ -57,7 +57,6 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui) {
     power::paint(app, ui, screen);
     qr::paint(app, ui, screen);
     tray_menu::paint(app, ui, screen);
-    paint_perf_tooltip(app, ui);
 
     if scrim_clicked {
         close_all(app);
@@ -95,21 +94,15 @@ pub fn inner(rect: Rect, padding: f32) -> Rect {
     rect.shrink(padding)
 }
 
-fn paint_perf_tooltip(app: &mut ShellApp, ui: &mut Ui) {
-    if !app.perf_tooltip || app.open_performance {
-        return;
-    }
+pub(super) fn paint_perf_tooltip(app: &ShellApp, ui: &Ui) {
     let painter = ui.painter().clone();
     let palette = app.tokens.palette;
     let font = crate::theme::text(crate::theme::FONT_BODY);
     let label = app.perf_top_source();
     let text_w = crate::shapes::text_width(&painter, label, &font);
     let rect = Rect::from_min_size(
-        egui::pos2(
-            (app.bar_rects.perf.min.x).max(0.0),
-            app.bar_rects.perf.max.y + 4.0,
-        ),
-        egui::vec2(text_w + 24.0, 20.0 + 24.0 - 12.0),
+        egui::pos2((app.bar_rects.perf.min.x).max(0.0), 0.0),
+        egui::vec2(text_w + 24.0, ui.max_rect().height()),
     );
     // Tooltip.qml: surface fill, 1px muted square border, 12px padding.
     crate::shapes::fill_rect(&painter, rect, palette.surface);

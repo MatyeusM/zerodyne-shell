@@ -141,8 +141,7 @@ impl ShellApp {
         match kind {
             SurfaceKind::Wallpaper => wallpaper::paint(self, ui, ui.max_rect()),
             SurfaceKind::Bar => bar::paint(self, ui, output),
-            // Panels/launcher/toasts/lock arrive in their own
-            // milestones; the kinds exist so the host plumbing is final.
+            SurfaceKind::PerfTooltip => panels::paint_perf_tooltip(self, ui),
             SurfaceKind::Panels => panels::paint(self, ui),
             SurfaceKind::Launcher => panels::launcher::paint(self, ui, ui.max_rect()),
             SurfaceKind::Toasts => toasts::paint(self, ui, ui.max_rect()),
@@ -155,6 +154,32 @@ impl ShellApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn performance_hover_never_requests_a_panel_but_clicking_does() {
+        let (tx, _rx) = std::sync::mpsc::channel();
+        let mut app = ShellApp::new(Arc::new(Core::new()), Tokens::shell(true), tx);
+        let outputs = [OutputSnap {
+            name: "test".into(),
+            logical_size: (1920, 1080),
+            scale: 1,
+        }];
+        let overlays = |app: &ShellApp| {
+            app.desired_surfaces(&outputs)
+                .into_iter()
+                .map(|s| s.kind)
+                .filter(|k| matches!(k, SurfaceKind::PerfTooltip | SurfaceKind::Panels))
+                .collect::<Vec<_>>()
+        };
+        app.perf_tooltip = true;
+        assert_eq!(overlays(&app), [SurfaceKind::PerfTooltip]);
+        app.open_performance = true;
+        assert_eq!(overlays(&app), [SurfaceKind::Panels]);
+        app.perf_tooltip = false;
+        assert_eq!(overlays(&app), [SurfaceKind::Panels]);
+        app.open_performance = false;
+        assert!(overlays(&app).is_empty());
+    }
 
     #[test]
     fn lock_surfaces_survive_until_backend_release_and_old_pam_is_ignored() {

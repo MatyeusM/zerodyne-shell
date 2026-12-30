@@ -231,6 +231,16 @@ impl ShellApp {
                 output: bar_screen.clone(),
             });
         }
+        // A hover must never request the interactive fullscreen panel scrim.
+        if self.perf_tooltip
+            && !self.open_performance
+            && let Some(output) = &bar_screen
+        {
+            desired.push(DesiredSurface {
+                kind: SurfaceKind::PerfTooltip,
+                output: output.clone(),
+            });
+        }
         let any_panel = self.calendar_open
             || self.open_audio
             || self.open_network
@@ -238,7 +248,6 @@ impl ShellApp {
             || self.open_qr
             || self.open_performance
             || self.open_power
-            || self.perf_tooltip
             || self.tray_menu_open;
         if any_panel && let Some(bar_screen) = &bar_screen {
             desired.push(DesiredSurface {

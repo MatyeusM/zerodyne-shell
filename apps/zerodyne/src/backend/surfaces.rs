@@ -100,6 +100,15 @@ impl Backend {
             return;
         };
         let wl_surface = self.compositor.create_surface(qh);
+        if matches!(want.kind, SurfaceKind::Wallpaper | SurfaceKind::PerfTooltip) {
+            // Set before the first commit. Never map a passive surface with
+            // Wayland's default (whole-surface) input region on failure.
+            let Ok(empty) = smithay_client_toolkit::compositor::Region::new(&self.compositor)
+            else {
+                return;
+            };
+            wl_surface.set_input_region(Some(empty.wl_region()));
+        }
         let viewport_id =
             ViewportId::from_hash_of(("zerodyne-surface", want.kind, want.output.as_str()));
         let role = if is_lock {
@@ -145,9 +154,6 @@ impl Backend {
                 }
             }
         };
-        if want.kind == SurfaceKind::Wallpaper {
-            set_empty_input_region(self, qh, &wl_surface);
-        }
         if want.kind == SurfaceKind::Panels {
             // Bar strip excluded (see panels_input_rects).
             let rects = panels_input_rects((guess_w, guess_h));

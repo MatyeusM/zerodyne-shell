@@ -53,6 +53,7 @@ pub enum ShellEvent {
 pub enum SurfaceKind {
     Wallpaper,
     Bar,
+    PerfTooltip,
     Panels,
     Launcher,
     Toasts,
@@ -272,7 +273,7 @@ pub struct ShellApp {
     pub bt_error: Option<String>,
     pub bt_pending: HashMap<String, (BtPending, Instant)>,
     pub perf_error: Option<String>,
-    /// Perf indicator hovered this frame (tooltip on Panels surface).
+    /// Perf indicator hovered this frame (dedicated input-transparent surface).
     pub perf_tooltip: bool,
 
     // Bar geometry + interaction scratch state.
@@ -594,6 +595,7 @@ mod smoke_tests {
         for kind in [
             SurfaceKind::Wallpaper,
             SurfaceKind::Bar,
+            SurfaceKind::PerfTooltip,
             SurfaceKind::Panels,
             SurfaceKind::Launcher,
             SurfaceKind::Toasts,
