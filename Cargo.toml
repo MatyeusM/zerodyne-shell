@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["crates/action-flags", "crates/ui", "crates/core", "apps/zerodyne"]
-default-members = ["crates/action-flags", "crates/ui", "crates/core", "apps/zerodyne"]
+members = ["crates/agent-usage", "crates/action-flags", "crates/ui", "crates/core", "apps/zerodyne"]
+default-members = ["crates/agent-usage", "crates/action-flags", "crates/ui", "crates/core", "apps/zerodyne"]
 
 [workspace.package]
 version = "0.1.0"

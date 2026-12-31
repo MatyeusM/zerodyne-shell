@@ -47,6 +47,8 @@ impl ShellApp {
             network_panel_due: now,
             wifi_scan_due: now,
             perf_panel_due: now,
+            usage_due: now,
+            usage: None,
             audio: None,
             link: None,
             perf: None,

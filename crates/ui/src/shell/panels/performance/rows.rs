@@ -86,7 +86,7 @@ pub(super) fn paint_ram_row(
         0.0
     };
     let sev = severity_color(perf.mem_percent, palette);
-    let ghost_color = crate::color::with_alpha(sev, 0.2);
+    let ghost_color = crate::color::with_alpha(sev, super::GHOST_ALPHA);
     let overlay = if perf.connected() {
         format!(
             "{} / {} GB",

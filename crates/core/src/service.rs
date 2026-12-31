@@ -35,6 +35,8 @@ impl Core {
         use crate::monitor::performance::Monitor as PerfMon;
         use crate::monitor::powerprofile::Monitor as PpMon;
         use crate::monitor::system::Monitor as SysMon;
+        core.monitors
+            .must_register(Arc::new(crate::monitor::agents::Monitor::default()));
         core.monitors.must_register(Arc::new(NetMon::new()));
         core.monitors.must_register(Arc::new(ScanMonitor::new()));
         core.monitors.must_register(Arc::new(AudioMon::new()));

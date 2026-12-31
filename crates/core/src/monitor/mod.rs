@@ -3,6 +3,7 @@
 //! the norm; monitors that accumulate data (the background wifi scan cache)
 //! opt into `start`/`stop` with the daemon's lifecycle.
 
+pub mod agents;
 pub mod audio;
 pub mod gpu;
 pub mod network;

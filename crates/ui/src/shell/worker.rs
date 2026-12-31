@@ -17,6 +17,7 @@ pub enum SourceKey {
     Network,
     WifiScan,
     Performance,
+    AgentUsage,
     Gpu,
 }
 
@@ -27,6 +28,7 @@ impl SourceKey {
             SourceKey::Network => "network",
             SourceKey::WifiScan => "wifi",
             SourceKey::Performance => "performance",
+            SourceKey::AgentUsage => "agent-usage",
             SourceKey::Gpu => "gpu",
         }
     }

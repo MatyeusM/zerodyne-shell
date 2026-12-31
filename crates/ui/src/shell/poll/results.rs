@@ -34,6 +34,9 @@ impl ShellApp {
                     self.apply_scan(scan);
                 }
             }
+            SourceKey::AgentUsage => {
+                self.usage = result.ok().and_then(|v| serde_json::from_value(v).ok())
+            }
             SourceKey::Performance => match result {
                 Ok(value) => self.perf = model::parse::<PerformanceView>(&value),
                 Err(error) => {

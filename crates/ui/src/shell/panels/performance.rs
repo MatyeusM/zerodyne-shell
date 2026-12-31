@@ -16,6 +16,7 @@ use crate::theme::{FONT_BODY, FONT_DETAIL, SPACE_MD, SPACE_SM, text, text_medium
 const WIDTH: f32 = 576.0;
 const PADDING: f32 = SPACE_MD;
 const LABEL_COL: f32 = 160.0;
+const GHOST_ALPHA: f32 = 0.2;
 const ROW_H: f32 = crate::theme::ROW_DOUBLE;
 
 fn severity_color(pct: f64, palette: crate::theme::Palette) -> Color32 {
@@ -55,6 +56,8 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
     if error.is_some() {
         content_h += SPACE_SM + error_h;
     }
+    let usage_h = usage::height(app.usage.as_ref());
+    content_h += usage_h;
     let card_h = content_h + 2.0 * PADDING;
     let x = (app.bar_rects.perf.max.x - WIDTH).max(screen.min.x);
     let rect = Rect::from_min_size(pos2(x, screen.min.y + PANEL_TOP), vec2(WIDTH, card_h));
@@ -82,6 +85,8 @@ pub fn paint(app: &mut ShellApp, ui: &mut Ui, screen: Rect) {
     y += 1.0 + SPACE_SM;
     paint_gpu_row(app, &painter, body.min.x, y, bar_x, bar_w, &gpu);
     y += ROW_H;
+    usage::paint(app.usage.as_ref(), palette, &painter, body, y);
+    y += usage_h;
     if let Some(error) = &error {
         y += SPACE_SM;
         paint_wrapped(
@@ -149,7 +154,7 @@ fn paint_bar(
 ) {
     shapes::fill_rect(painter, rect, palette.alt_surface);
     let mut fill_end = 0.0f32;
-    let mut first = true;
+    let mut solid_end = 0.;
     for (frac, color) in segments {
         let w = rect.width() * (*frac).clamp(0.0, 1.0) as f32;
         if w > 0.0 {
@@ -163,13 +168,12 @@ fn paint_bar(
             );
             fill_end += w;
         }
-        if first {
-            fill_end = fill_end.max(w);
-            first = false;
+        // Dim segments need the same light text as the empty track.
+        if color.is_opaque() {
+            solid_end = fill_end;
         }
     }
     let font = text(FONT_BODY);
-    let _cy = rect.center().y;
     painter.text(
         rect.center(),
         egui::Align2::CENTER_CENTER,
@@ -177,9 +181,11 @@ fn paint_bar(
         font.clone(),
         palette.text,
     );
-    if fill_end > 0.0 {
-        let clipped =
-            painter.with_clip_rect(Rect::from_min_size(rect.min, vec2(fill_end, rect.height())));
+    if solid_end > 0.0 {
+        let clipped = painter.with_clip_rect(Rect::from_min_size(
+            rect.min,
+            vec2(solid_end, rect.height()),
+        ));
         clipped.text(
             rect.center(),
             egui::Align2::CENTER_CENTER,
@@ -190,5 +196,7 @@ fn paint_bar(
     }
 }
 
+mod usage;
+pub(in crate::shell) use usage::Usage;
 mod rows;
 use rows::*;

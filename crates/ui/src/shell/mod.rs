@@ -225,6 +225,8 @@ pub struct ShellApp {
     network_panel_due: Instant,
     wifi_scan_due: Instant,
     perf_panel_due: Instant,
+    usage_due: Instant,
+    usage: Option<panels::performance::Usage>,
 
     // Monitor snapshots (None = disconnected/unknown, as in QML).
     pub audio: Option<model::AudioView>,

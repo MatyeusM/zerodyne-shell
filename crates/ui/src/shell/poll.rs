@@ -145,6 +145,7 @@ impl ShellApp {
         }
         if self.open_performance && !self.was_open_performance {
             self.perf_panel_due = now;
+            self.usage_due = now;
         }
         if self.open_bluetooth && !self.was_open_bluetooth {
             self.bt_scan_due = now;
@@ -190,6 +191,10 @@ impl ShellApp {
                 self.wifi_scan_due = now + Duration::from_millis(15000);
             }
         }
+        if self.open_performance && now >= self.usage_due {
+            self.request_status(SourceKey::AgentUsage);
+            self.usage_due = now + Duration::from_secs(15);
+        }
         if self.open_performance && now >= self.perf_panel_due {
             self.request_status(SourceKey::Performance);
             self.request_status(SourceKey::Gpu);
@@ -212,6 +217,7 @@ impl ShellApp {
         }
         if self.open_performance {
             dues.push(self.perf_panel_due);
+            dues.push(self.usage_due);
         }
         dues.into_iter().min().unwrap_or_else(Instant::now)
     }
