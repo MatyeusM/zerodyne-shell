@@ -51,7 +51,7 @@ pub fn run(force: bool, verbose: bool) -> i32 {
 
     // Keep the inode in place across restarts. Only its owner may
     // remove the stale socket or clean up the pidfile.
-    let _instance = match acquire_instance(&zerodyne_core::paths::dir()) {
+    let _instance = match claim_instance(&zerodyne_core::paths::dir(), force) {
         Ok(file) => file,
         Err(error) => {
             eprintln!("zerodyne: cannot claim shell instance: {error}");
@@ -218,6 +218,24 @@ where
     }
 }
 
+// IPC can disappear before shutdown drops the instance lock. Keep normal
+// launches fail-fast and allow only a bounded handoff for --force.
+fn claim_instance(dir: &std::path::Path, force: bool) -> std::io::Result<std::fs::File> {
+    let deadline = std::time::Instant::now() + Duration::from_secs(3);
+    loop {
+        match acquire_instance(dir) {
+            Err(e)
+                if force
+                    && e.kind() == std::io::ErrorKind::WouldBlock
+                    && std::time::Instant::now() < deadline =>
+            {
+                std::thread::sleep(Duration::from_millis(25));
+            }
+            result => return result,
+        }
+    }
+}
+
 fn acquire_instance(dir: &std::path::Path) -> std::io::Result<std::fs::File> {
     std::fs::create_dir_all(dir)?;
     let file = std::fs::File::options()
@@ -238,7 +256,12 @@ mod tests {
         std::fs::create_dir(&dir).unwrap();
         let owner = acquire_instance(&dir).unwrap();
         assert!(acquire_instance(&dir).is_err());
-        drop(owner);
+        let releasing = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(50));
+            drop(owner);
+        });
+        drop(claim_instance(&dir, true).unwrap());
+        releasing.join().unwrap();
         drop(acquire_instance(&dir).unwrap());
         std::fs::remove_file(dir.join("instance.lock")).unwrap();
         std::fs::remove_dir(dir).unwrap();
